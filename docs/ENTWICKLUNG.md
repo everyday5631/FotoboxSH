@@ -60,7 +60,8 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
   Power Automate dazukommt (die Flow-URL enthält die Signatur und ist selbst ein Geheimnis). Ansatz offen, z. B. Android-Keystore-Verschlüsselung;
   ein Konfigurations-Export darf die Geheimnisse nicht im Klartext enthalten.
 - Schrift: **Arial ist die offizielle Schrift des Corporate Designs** (Nutzerperson). Der Vermerk im Design-Repo `Se-Design` (Definitionen-Blatt nennt Open Sans/Source Serif Pro) gilt damit als geklärt.
-- Kein Video/GIF-Hintergrund, kein E-Mail-Versand (UpReach hat sie).
+- Kein Video/GIF-Hintergrund, kein E-Mail-Versand (UpReach hat sie). Ohne eigenes Hintergrundbild zeigt der Startbildschirm eine eingebaute, gezeichnete
+  Animation (`ui/StartBackground.kt`: warmer Goldverlauf, drehende Sonnenstrahlen, treibende Lichtflecken, aufsteigende Lichtpunkte; 48-s-Schleife, Canvas ohne Bilddateien). Ein gewähltes oder eingebautes Bild hat Vorrang. Läuft dauernd, also Akku/Wärme beim Dauerbetrieb beobachten.
 - Foto-Hintergrund: Die Freistellung läuft erst nach der Aufnahme (ML Kit `segmentation-selfie`, Modell in der App, einige hundert ms bis wenige Sekunden je nach Tablet).
   Im Live-Bild liegt der gewählte Hintergrund nur halbtransparent über der Kamera (Andeutung, keine Freistellung). Bei Fehlern der Erkennung oder fehlendem Bild bleibt das Originalfoto;
   der Grund steht als Hinweis auf dem Ergebnis-Bildschirm (`UiState.backgroundNote`) und im Logcat (Tag `Fotobox`, auch Personenanteil), ebenso «keine Person erkannt» (<1 %) und «ganzes Bild als Person» (>97 %). Haare, Hände und Gruppen
