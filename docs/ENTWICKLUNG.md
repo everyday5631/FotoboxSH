@@ -7,7 +7,7 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
 > Version, Foto-Hintergrund mit Personen-Freistellung, neues App-Icon) ist nur gebaut, aber noch **nicht auf dem Tablet getestet**. Bei Fehlern ist `v0.1.36` der Rückfallstand.
 
 > **Weiterführend:** `docs/ERKENNTNISSE-2026-11-27.md` hält die Erkenntnisse der Sitzung vom 27.11.2026 fest (Freistellung mit Messwerten und Modellen, Rechenzeit und Speicher,
-> Entscheidungen der Nutzerperson, vollständige Traktandenliste, Testprotokoll). Prüfskripte dazu: `tools/maskcheck/`.
+> Entscheidungen der Nutzerperson, Testprotokoll; die Traktandenliste steht getrennt in `docs/TRAKTANDEN.md`). Prüfskripte dazu: `tools/maskcheck/`.
 
 ## Ablauf der App
 
@@ -93,18 +93,18 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
    `sonnhalde_logo_zusatz_neg` (weisses Logo im dunklen Kopfbalken der App), Icon und Farben. Gewünscht: eigenes Logo je Verwendung, weil dieselbe Datei nicht überall passt
    (Logo für hellen Grund: Startbildschirm und Foto-Banner; Logo für Dunkelblau: Kopfbalken der App), dazu ein eigener Reiter «Benutzerdefinitionen» im Setup, der
    Logos, Texte und ggf. Farben bündelt. Das Logo im Foto-Banner ist bereits einstellbar (Banner-Einstellungen).
-10. Neu am 27.11.2026 (Einzelheiten und Begründungen in `docs/ERKENNTNISSE-2026-11-27.md`, Abschnitt 9): Rückmeldung für Gäste auf dem Tablet testen; Rechenzeit und Speicher genauer prüfen
+10. Neu am 27.11.2026 (Einzelheiten und Begründungen in `docs/TRAKTANDEN.md`): Rückmeldung für Gäste auf dem Tablet testen; Rechenzeit und Speicher genauer prüfen
     (Stresstest, `dumpsys meminfo`, Thermal); Knopf «Modell neu laden» im Entwicklermodus; **Druck als Pflicht** (Druckaufträge auf dem Speicher ablegen, erneut versuchen, Meldung ans Personal);
     Upload-Warteschlange automatisch senden; **Töne** (Countdown, Auslösen, fertig); Banner-Transparenz und Druck prüfen; Lizenz der Haarmodell-Datei und App-Grösse; PR #12 und #14 mergen.
     **Druck und Kiosk-Beenden zuletzt testen** (Fotopapier knapp, jeder Systemstart des DNP druckt eine Status-Seite).
     Dazu (Abschnitte 7.4 bis 7.7): **Foto-Verlauf** der letzten ~6 Fotos im Entwicklermodus mit erneutem Drucken/Hochladen (heute ist das Foto nach dem 90-s-Zeitlimit weg und es gibt keinen erneuten Druck),
     Zeitlimit während des Druckens pausieren, Druckfehler nach dem Verlassen sichtbar machen, Dauertest/Messung, Löschregel der Upload-Warteschlange.
     Außerdem: **Drucker-Wartungsmodus** («Drucker pausieren / freigeben»: Aufträge werden gespeichert, Drucker kann abgekoppelt, ausgeschaltet oder gewartet werden, danach werden die Aufträge der Reihe nach gedruckt)
-    und ein **Lösch-Knopf** (zusätzlich zum Export) für Foto-Verlauf und Warteschlange; Einzelheiten in `docs/ERKENNTNISSE-2026-11-27.md`, Abschnitt 9.1.
+    und ein **Lösch-Knopf** (zusätzlich zum Export) für Foto-Verlauf und Warteschlange; Einzelheiten in `docs/TRAKTANDEN.md`, «Details A».
     Beschlossen am 27.11.2026: Töne mit **echten Tondateien** (freie Lizenz, Quelle im Repo vermerken); Zeitlimit des Ergebnisses **einstellbar**; Aufbewahrung der Fotos auf dem Tablet **kurz** (Frist mit der Sonnhalde klären;
     die frühere Mietbox hielt Fotos etwa 40 Tage, unklar wo). Befund: Die Nextcloud-Freigabe wird **ohne Ablaufdatum** angelegt (Traktandum 21). **Nächste Arbeit in einem neuen Chat:** Foto-Verlauf + Zeitlimit + Druckwarteschlange, dann Wartungsmodus, dann Töne.
     Ebenfalls beschlossen: Töne mit Rückfall auf einen von Android erzeugten Ton; **Gäste sehen beim pausierten Drucker keinen Hinweis**; Traktandum 14 (Zugangsdaten) schliesst die Nutzerperson selbst ab.
     Einstiegs-Prompt für den nächsten Chat: `docs/START-NEUER-CHAT.md`.
-    **Traktandum 22: Automatische Update-Prüfung** (Obtainium oder eigenständig in der App); Entscheid und Risiken (öffentliches Debug-Zertifikat) in `docs/ERKENNTNISSE-2026-11-27.md`, Abschnitt 9.3.
+    **Traktandum 22: Automatische Update-Prüfung** (Obtainium oder eigenständig in der App); Entscheid und Risiken (öffentliches Debug-Zertifikat) in `docs/TRAKTANDEN.md`, «Details C».
     Stand: PR #12 und #14 gemergt (27.11.2026), `main` = `c347c24`; `dev-build` ist ein laufend überschriebenes Pre-Release.
     **Block A gebaut (PR #24, ungetestet):** Foto-Verlauf (Reiter «Fotos»), einstellbares Zeitlimit, Druck vom Speicher in einer seriellen Warteschlange mit 2 Wiederholungen je 1 Abzug; Entscheidungen in `docs/ERKENNTNISSE-2026-11-27.md`, Abschnitt 8a.

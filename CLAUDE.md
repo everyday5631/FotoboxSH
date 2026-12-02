@@ -2,8 +2,9 @@
 
 Android-App (Kotlin, Jetpack Compose) als Ersatz für die UpReach-Fotobox: Foto mit Timer, Banner, QR-Code zum Download,
 Druck auf DNP QW410 über WCMPlus, Kiosk-Modus. Auftraggeber: Pflege- und Betreuungszentrum Sonnhalde AG.
-Details, Gerätefakten und Entscheidungen: **`docs/ENTWICKLUNG.md`** (zuerst lesen). Stand und Erkenntnisse der letzten grossen Sitzung (Freistellung, Messwerte,
-Traktanden, Testprotokoll): **`docs/ERKENNTNISSE-2026-11-27.md`**; Einstiegs-Prompt für neue Chats: `docs/START-NEUER-CHAT.md`. Bedienung: `README.md`.
+Details, Gerätefakten und Entscheidungen: **`docs/ENTWICKLUNG.md`** (zuerst lesen). **To-do-Liste (Traktanden) mit Status und Ausführungen: `docs/TRAKTANDEN.md`**
+(von der Nutzerperson auch von Hand bearbeitet; vor jeder Arbeit lesen, neue Wünsche dort als nächste Nummer eintragen). Erkenntnisse der letzten grossen Sitzung
+(Freistellung, Messwerte, Entscheidungen, Testprotokoll): **`docs/ERKENNTNISSE-2026-11-27.md`**. Einstiegs-Prompt für neue Chats: `docs/START-NEUER-CHAT.md`. Bedienung: `README.md`.
 
 ## Arbeitsweise (wichtig)
 

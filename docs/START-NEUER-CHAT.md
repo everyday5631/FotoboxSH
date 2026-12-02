@@ -11,7 +11,8 @@ Wir arbeiten an der Sonnhalde Fotobox (Android-App, Kotlin/Compose, Repo everyda
 LIES ZUERST, in dieser Reihenfolge:
 1. CLAUDE.md
 2. docs/ENTWICKLUNG.md
-3. docs/ERKENNTNISSE-2026-11-27.md (Abschnitte 0 bis 2, 8, 9 und 10a genügen für den Start; der Rest ist Nachschlagewerk)
+3. docs/TRAKTANDEN.md (To-do-Liste mit Status)
+4. docs/ERKENNTNISSE-2026-11-27.md (Abschnitte 0 bis 2, 8 und 10a genügen für den Start; der Rest ist Nachschlagewerk)
 
 AUSGANGSLAGE (bitte selbst prüfen, nicht blind übernehmen):
 - PR #12, #14 und #23 sind gemergt. PR #24 (Zweig claude/festive-lamport-h0abxg: Foto-Verlauf, Zeitlimit, Druckwarteschlange mit Wiederholung, Abzug-Grenze, Splashscreen-Logo, neue Reiter-Ordnung; letzter Build 0.1.144, Commit 85f42fc, beide Läufe grün) wollte ich am 27.11. abends selbst mergen. Prüfe zuerst mit list_pull_requests, ob das geschehen ist. Ich merge selbst, als normaler Merge-Commit, nicht Squash. Neue Arbeit läuft als neuer Entwurf-PR auf dem Zweig, den dir der Chat vorgibt.
@@ -29,7 +30,7 @@ A. ERLEDIGT (gebaut in PR #24, 27.11.): Foto-Verlauf (Reiter «Fotos»: 6 Fotos,
 B. Drucker pausieren (20) als nächster Block. Entscheid von mir: Ist der Drucker pausiert, wird der Druckknopf GRAU und darunter steht ein Hinweis, dass der Drucker pausiert ist und das Personal gerufen werden soll (es gibt dann keine neuen Aufträge). Vorschlag von dir, den ich noch bestätigen muss: Knöpfe «Drucker pausieren» / «Drucker freigeben» oben im Reiter «Drucker» mit Status, Pause übersteht einen Neustart, laufender Druck wird bis 2 Minuten abgewartet bevor «Sie können abkoppeln» erscheint, Auto-Druck wird während der Pause übersprungen (Foto bleibt im Verlauf als nicht gedruckt), Erneut-Drucken im Reiter «Fotos» ist während der Pause gesperrt, beim Freigeben werden bereits wartende Aufträge der Reihe nach gedruckt.
 C. Töne (8): echte Tondateien aus einer Quelle mit freier Lizenz (z. B. CC0), Quelle und Lizenz im Repo vermerken; Rückfall: von Android erzeugter Ton. Ticks im Countdown, Auslöse-Ton, Ton wenn das Foto fertig ist; Schalter im Setup.
 D. Danach Messung und Dauertest (18, 3), Knopf «Modell neu laden» im Entwicklermodus (4), Nextcloud-Freigabe mit Ablaufdatum (21, erst mit mir klären).
-E. Automatische Update-Prüfung (22): Obtainium oder eigenständig in der App. Lies zuerst Abschnitt 9.3 in docs/ERKENNTNISSE-2026-11-27.md (Sicherheitsrisiko: das Signaturzertifikat app/debug.keystore ist öffentlich). Klär mit mir, ob manuell oder automatisch, welche Releases (Stable/Pre-Release) und ob ein eigenes Release-Zertifikat gewünscht ist, bevor du etwas baust.
+E. Automatische Update-Prüfung (22): Obtainium oder eigenständig in der App. Lies zuerst «Details C» in docs/TRAKTANDEN.md (Sicherheitsrisiko: das Signaturzertifikat app/debug.keystore ist öffentlich). Klär mit mir, ob manuell oder automatisch, welche Releases (Stable/Pre-Release) und ob ein eigenes Release-Zertifikat gewünscht ist, bevor du etwas baust.
 
 BITTE VOR DEM CODEN:
 - Mach mir pro Block einen kurzen Plan und stelle gebündelt die Fragen, die du wirklich von mir brauchst (z. B. Anzahl Fotos im Verlauf, Aufbewahrungsfrist; die Sonnhalde soll mitreden: die frühere Mietbox hielt Fotos etwa 40 Tage, unklar wo).
