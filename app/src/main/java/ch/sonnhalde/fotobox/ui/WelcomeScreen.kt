@@ -46,7 +46,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Startbildschirm im Retail-Modus (nach dem Vorbild von UpReach): Hintergrundbild, Logo oben links,
+ * Startbildschirm im Retail-Modus (nach dem Vorbild von UpReach): Hintergrundbild (ohne eigenes Bild: Animation
+ * [StartBackground]), Logo oben links,
  * grosse Ueberschrift und weisser Knopf «jetzt starten». Langer Druck auf das Logo oeffnet die PIN-Abfrage.
  */
 @Composable
@@ -64,16 +65,20 @@ fun WelcomeScreen(state: UiState, bgFile: File, onStart: () -> Unit, onAdmin: ()
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Sonn.Navy, Sonn.NavyDeep)))) {
-        background?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize().background(Sonn.NavyDeep)) {
+        val image = background
+        if (image != null) {
+            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            // Kein eigenes Hintergrundbild: warme Animation statt des blauen Verlaufs.
+            StartBackground()
         }
-        // Verlauf nach unten, damit die weisse Schrift lesbar bleibt.
+        // Verlauf nach unten, damit die weisse Schrift lesbar bleibt (zur Animation passend warm-dunkel).
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0.35f to Color.Transparent,
-                    1f to Color(0xCC233446),
+                    0.30f to Color.Transparent,
+                    1f to if (image != null) Color(0xCC233446) else Color(0xE63B2A0E),
                 ),
             ),
         )

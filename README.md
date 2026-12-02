@@ -86,7 +86,7 @@ Mehr dazu in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md).
 ## Hintergrund, Logo
 
 Dateien in `app/src/main/res/drawable-nodpi/`: `sonnhalde_logo.png` (Banner), `sonnhalde_logo_vertical.png`, optional
-`start_background.jpg` (Standard-Hintergrund; ein im Setup gewähltes Bild hat Vorrang). Austausch der Datei genügt, danach neu bauen.
+`start_background.jpg` (Standard-Hintergrund; ein im Setup gewähltes Bild hat Vorrang; ohne jedes Bild läuft die eingebaute Animation). Austausch der Datei genügt, danach neu bauen.
 
 ## Build (für Entwickelnde)
 
