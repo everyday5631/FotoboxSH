@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                         onOpenWifi = { startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) },
                         onTestPrint = vm::testPrint,
                         onTestPrinterWifi = vm::testPrinterWifi,
+                        onTestPrintSpeed = vm::testPrintSpeed,
                         onTestUpload = vm::testUpload,
                         onRetryQueue = vm::retryQueue,
                         onClearQueue = vm::clearQueue,

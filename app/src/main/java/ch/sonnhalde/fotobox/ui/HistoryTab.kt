@@ -130,6 +130,7 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 val (printColor, printText) = printLabel(e)
                 Text("Druck: $printText", color = printColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (e.printDetail.isNotBlank()) Text(e.printDetail, color = Sonn.Stone, fontSize = 12.sp)
+                if (e.printTimings.isNotBlank()) Text("Druckzeiten (Sekunden):\n" + e.printTimings, color = Sonn.Stone, fontSize = 11.sp)
                 val (uploadColor, uploadText) = uploadLabel(e)
                 Text("Download: $uploadText", color = uploadColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (e.uploadUrl.isNotBlank()) {

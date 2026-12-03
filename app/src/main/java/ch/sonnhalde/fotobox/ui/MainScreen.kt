@@ -93,6 +93,7 @@ class Actions(
     val onOpenWifi: () -> Unit,
     val onTestPrint: () -> Unit,
     val onTestPrinterWifi: () -> Unit,
+    val onTestPrintSpeed: () -> Unit,
     val onTestUpload: () -> Unit,
     val onRetryQueue: () -> Unit,
     val onClearQueue: () -> Unit,
