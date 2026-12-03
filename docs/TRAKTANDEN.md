@@ -41,6 +41,7 @@ Neue Traktanden unten an die Tabelle anhängen (nächste freie Nummer), erledigt
 | 31 | **Weitere Upload-Ziele (Wunsch vom 02.12.):** Falls möglich zusätzlich z. B. Proton Drive, Infomaniak (kDrive) usw.; die Einrichtung soll möglichst einfach sein, z. B. Anmeldung mit dem persönlichen Konto statt Zugangsdaten abtippen. Machbarkeit und Entwurf in «Details H». | offen, Machbarkeit nicht geprüft |
 | 32 | **Repository am Schluss möglichst offen und transparent (Wunsch vom 02.12.):** Andere sollen es einsehen und forken können. Heute schon öffentlich unter GPL-3.0 (nachgelesen); was vorher noch zu bereinigen ist, in «Details I». | offen, Zeitpunkt festlegen |
 | 33 | **Clean-Room-Vergleich der Codebasis (Wunsch vom 02.12.):** Vergleich zwischen dem Code des früheren Programmierers und dem heutigen Code, damit die Clean-Room-Klausel nachweislich erfüllt ist. Voraussetzungen und offene Fragen in «Details I». | offen; Antwort 02.12.: alter Code **nicht zugänglich**, direkter Vergleich daher nicht möglich; Rechtefrage offen |
+| 34 | **UX Verbessern (Wunsch vom 03.12.):** Den Haken beim bestätigen des Foto-druckes z.B. so machen, dass es gleich druckt statt zuerst zum Starbildschirm zurückzugehen. Die generelle App-Logik sollte angepasst werden, damit es einfacher wird und man weniger vorwissen braucht.| offen |
 
 ### Details A: Ausführung der neuen Traktanden 16, 17 und 20 (Entwurf, **nichts davon ist umgesetzt**)
 
