@@ -42,6 +42,7 @@ Neue Traktanden unten an die Tabelle anhängen (nächste freie Nummer), erledigt
 | 32 | **Repository am Schluss möglichst offen und transparent (Wunsch vom 02.12.):** Andere sollen es einsehen und forken können. Heute schon öffentlich unter GPL-3.0 (nachgelesen); was vorher noch zu bereinigen ist, in «Details I». | offen, Zeitpunkt festlegen |
 | 33 | **Clean-Room-Vergleich der Codebasis (Wunsch vom 02.12.):** Vergleich zwischen dem Code des früheren Programmierers und dem heutigen Code, damit die Clean-Room-Klausel nachweislich erfüllt ist. Voraussetzungen und offene Fragen in «Details I». | offen; Antwort 02.12.: alter Code **nicht zugänglich**, direkter Vergleich daher nicht möglich; Rechtefrage offen |
 | 34 | **UX Verbessern (Wunsch vom 03.12.):** Den Haken beim bestätigen des Foto-druckes z.B. so machen, dass es gleich druckt statt zuerst zum Starbildschirm zurückzugehen. Die generelle App-Logik sollte angepasst werden, damit es einfacher wird und man weniger vorwissen braucht.| offen |
+| 36 | **Besseres Haarmodell für mehrere Personen (Wunsch vom 03.12.):** Bei Gruppenfotos sollen die Haare aller Personen sauber freigestellt werden, nicht nur bei einer Person im Bild. Das heutige Haarmodell ist auf **eine** Person nahe vor der Kamera ausgelegt (Befund aus dem Code). Erweitert 11 (Freistellung beobachten), hängt mit 12 (Lizenz) und 3 (Rechenzeit) zusammen. Problem, Vorschlag und offene Fragen in «Details K». | offen, Entscheid nötig; Gruppenfotos noch **nicht getestet** |
 
 ### Details A: Ausführung der neuen Traktanden 16, 17 und 20 (Entwurf, **nichts davon ist umgesetzt**)
 
@@ -173,3 +174,22 @@ Ob es entfernt wird (und die Historie bereinigt), ist offen. Keine neuen Zugangs
 - *Ersatz für den Vergleich (Vorschlag, keine Rechtsberatung):* Entstehung der heutigen App belegen: lückenloser Git-Verlauf ab dem ersten Commit, Dokumentation der eigenen Gerätefakten und Entscheidungen (`docs/ENTWICKLUNG.md`, Erkenntnisse), eigene Messungen. Dazu eine Fachperson (Recht/Lizenz) fragen, ob das genügt.
 - *Grenze:* Ein Clean-Room-Verfahren trennt normalerweise die Person, die den fremden Code kennt, von der Person, die neu schreibt. Ein **nachträglicher Vergleich** (Ähnlichkeitsprüfung: Struktur, Namen, Algorithmen, Texte) kann Hinweise liefern, ersetzt aber das Verfahren nicht und ist **kein Rechtsgutachten**.
   Darf der Code überhaupt in diese Sitzung gegeben werden, hängt von seiner Lizenz ab; im Zweifel zuerst Fachperson (Recht/Lizenz) fragen. Mögliches Vorgehen: Vergleich durch eine unbeteiligte Person oder mit Werkzeugen (Textähnlichkeit) lokal, Ergebnis dokumentieren.
+
+### Details K: Traktandum 36, besseres Haarmodell für mehrere Personen (Befund aus dem Code vom 03.12.; **nichts gebaut, nichts gemessen, Gruppenfotos nicht getestet**)
+- *Ziel:* Bei 2 bis etwa 6 Personen im Bild (typisch an Anlässen) sollen Haare und Köpfe aller Personen vollständig erhalten bleiben, auch hinten und am Bildrand, ohne dass Hintergrund als Haar durchrutscht. Die Freistellung soll dabei nicht spürbar langsamer werden (heute rund 250 ms, Erkenntnisse 5.3).
+- *Heute (nachgelesen in `photo/BackgroundRemover.kt` und `photo/HairModel.kt`, Erkenntnisse 5.2 und 5.4):*
+  1. Das Haarmodell (MediaPipe `hair_segmenter`, gedacht für Selfies mit **einer** Person) bekommt das **ganze Erkennungsbild auf 512 x 512 gestaucht** (Seitenverhältnis wird verzerrt). Bei einer Gruppe ist jeder Kopf darin nur noch klein.
+  2. Den feineren zweiten Durchgang auf dem Ausschnitt gibt es nur, wenn der Ausschnitt um **alle** Personen kleiner als 70 % des Bildes ist. Bei Gruppen ist er meist grösser, dann fällt auch der feinere Haar-Durchgang weg.
+  3. Haare zählen nur nahe an der erkannten Person (Fenster Maskenbreite/16). Eine Person, die die Personen-Erkennung **ganz übersieht** (klein, hinten, angeschnitten), bekommt deshalb auch keine Haare.
+  4. Die Personen-Erkennung (ML Kit Selfie) liefert **eine gemeinsame Maske** für alle Personen, nicht eine pro Person.
+  Folge (**Annahme**, nicht getestet): Bei Gruppen ergänzt das Haarmodell noch weniger als die heute gemessenen 0,03 bis 0,06 %, und Haarspitzen hinten oder am Rand können abgeschnitten werden.
+- *Vorschlag (Entwurf, in dieser Reihenfolge):*
+  1. **Zuerst testen:** 3 bis 5 Gruppenfotos (2, 4 und 6 Personen, auch blond und lockig, Personen hinten und am Rand) mit Diagnose-Zeile und Log (`Haarmodell … ergaenzt`, `Zweiter Durchgang`). Originalfotos ohne Schwärzung (Erkenntnisse, Abschnitt 3). Erst danach entscheiden, ob überhaupt umgebaut werden muss.
+  2. **Haarmodell pro Kopf statt aufs ganze Bild:** Köpfe finden (z. B. ML Kit Gesichtserkennung, Annahme: auf dem Tablet schnell genug), um jeden Kopf einen quadratischen Ausschnitt mit Rand legen, das Haarmodell je Ausschnitt laufen lassen und das Ergebnis in die Maske einsetzen. Ohne Verzerrung, jeder Kopf gross genug. Kostet je Kopf etwa 100 ms (gemessen für ein Bild: 107 bis 117 ms); Obergrenze für die Anzahl Köpfe nötig.
+  3. **Zweiten Durchgang pro Person** statt um die ganze Gruppe (Ausschnitte je Gesicht bzw. je zusammenhängendem Personenbereich), damit die 70-%-Grenze nicht mehr greift.
+  4. **Anderes Modell** prüfen, falls 2 und 3 nicht genügen: ML Kit «Subject Segmentation» (pro Person getrennte Masken, berührende Personen gelten als eine), `selfie_multiclass_256x256` (eigene Haar-Klasse, aber nur 256 px) oder ein Matting-Modell (z. B. MODNet). Jeweils grösserer Umbau, App-Grösse und Lizenz (wie Traktandum 12) vorher klären. Aussagen zu den Modellen stammen aus Erkenntnisse 5.5 bzw. aus Claudes Kenntnis, **nicht neu geprüft**.
+- *Offene Fragen an die Nutzerperson:*
+  - Wie viele Personen stehen typischerweise gleichzeitig vor der Fotobox, und wie weit von der Kamera?
+  - Gibt es schon ein Gruppenfoto, bei dem die Haare sichtbar schlecht waren? (Dann dieses als Testbild, unverändert.)
+  - Wie viel längere Wartezeit nach dem Auslösen ist für Gäste in Ordnung (z. B. höchstens 1 s mehr)?
+  - Darf die App dafür grösser werden (weiteres Modell), oder soll zuerst nur der Umbau mit dem bestehenden Haarmodell (Punkte 2 und 3) versucht werden?
