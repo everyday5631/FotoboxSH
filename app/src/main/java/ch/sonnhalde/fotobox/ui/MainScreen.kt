@@ -92,7 +92,6 @@ class Actions(
     val onExitApp: () -> Unit,
     val onOpenWifi: () -> Unit,
     val onTestPrint: () -> Unit,
-    val onTestPrinterWifi: () -> Unit,
     val onTestUpload: () -> Unit,
     val onRetryQueue: () -> Unit,
     val onClearQueue: () -> Unit,
@@ -103,7 +102,7 @@ class Actions(
     val onReupload: (String) -> Unit,
     val onExportEntry: (String) -> Unit,
     val onDeleteEntry: (String) -> Unit,
-    val onClearHistory: () -> Unit,
+    val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )
 
 @Composable
