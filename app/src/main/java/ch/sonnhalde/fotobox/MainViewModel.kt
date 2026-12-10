@@ -29,6 +29,7 @@ import ch.sonnhalde.fotobox.wcm.WcmClient
 import ch.sonnhalde.fotobox.wcm.WcmConfig
 import ch.sonnhalde.fotobox.wcm.WcmSettings
 import ch.sonnhalde.fotobox.wcm.WcmStatus
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
