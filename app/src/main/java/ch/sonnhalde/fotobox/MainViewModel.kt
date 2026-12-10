@@ -427,7 +427,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // Hat der Kunde den Ergebnis-Bildschirm schon verlassen, geht das Foto in die Warteschlange.
                     if (_state.value.historyId != id) { queue.add(jpeg); refreshQueue() }
                     else _state.update { it.copy(upload = UploadState.Failed(e.message ?: "Upload fehlgeschlagen")) }
-                    if (id != null) markUpload(id, "failed", "")
+                    if (id != null) markUpload(id, "failed", "", "${e.javaClass.simpleName}: ${e.message}".take(300))
                 },
             )
         }
@@ -435,9 +435,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return job
     }
 
-    private fun markUpload(id: String, status: String, url: String) {
+    private fun markUpload(id: String, status: String, url: String, error: String = "") {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { history.update(id) { it.copy(uploadStatus = status, uploadUrl = url) } }
+            withContext(Dispatchers.IO) { history.update(id) { it.copy(uploadStatus = status, uploadUrl = url, uploadError = error) } }
             refreshHistory()
         }
     }
@@ -566,6 +566,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else printer.printJpeg(config, img.bytes, img.width, img.height, n, timings)
             if (result.isSuccess) { sent = n; break }
             Log.w(TAG, "Druck Versuch $attempt von $attempts fehlgeschlagen: ${result.exceptionOrNull()?.message}")
+            timings.note("Versuch $attempt fehlgeschlagen: ${result.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }}")
         }
         result.fold(
             onSuccess = { text ->

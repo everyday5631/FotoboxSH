@@ -24,6 +24,8 @@ data class HistoryEntry(
     val printedAt: Long = 0L,
     val uploadStatus: String = "pending",
     val uploadUrl: String = "",
+    /** Fehlertext des letzten fehlgeschlagenen Uploads (zur Fehlersuche); sonst leer. */
+    val uploadError: String = "",
     /** Zeiten der einzelnen Druckschritte des letzten Auftrags (Messung, Traktandum 35); leer = nicht gemessen. */
     val printTimings: String = "",
 )
@@ -151,6 +153,7 @@ class PhotoHistory(context: Context) {
             printedAt = j.optLong("printedAt", 0L),
             uploadStatus = j.optString("uploadStatus", "pending"),
             uploadUrl = j.optString("uploadUrl", ""),
+            uploadError = j.optString("uploadError", ""),
             printTimings = j.optString("printTimings", ""),
         )
     }.getOrNull()
@@ -165,6 +168,7 @@ class PhotoHistory(context: Context) {
             .put("printedAt", e.printedAt)
             .put("uploadStatus", e.uploadStatus)
             .put("uploadUrl", e.uploadUrl)
+            .put("uploadError", e.uploadError)
             .put("printTimings", e.printTimings)
         val tmp = File(d, "status.tmp")
         tmp.writeText(json.toString())

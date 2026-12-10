@@ -133,6 +133,7 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 if (e.printTimings.isNotBlank()) Text("Druckzeiten (Sekunden):\n" + e.printTimings, color = Sonn.Stone, fontSize = 11.sp)
                 val (uploadColor, uploadText) = uploadLabel(e)
                 Text("Download: $uploadText", color = uploadColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (e.uploadError.isNotBlank()) Text("Fehler: " + e.uploadError, color = Sonn.Stone, fontSize = 12.sp)
                 if (e.uploadUrl.isNotBlank()) {
                     val qr = remember(e.uploadUrl) { QrCode.generate(e.uploadUrl, 400) }
                     Box(Modifier.border(1.dp, Sonn.Line, MaterialShape).background(Color.White).padding(8.dp)) {
