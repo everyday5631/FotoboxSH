@@ -46,6 +46,9 @@ class NextcloudUploader(
 ) {
     private class StepError(step: String, message: String) : Exception("$step: $message")
 
+    /** Bricht laufende Anfragen sofort ab (z. B. vor dem Wechsel ins Drucker-WLAN), statt sie auf dem toten Netz weiterlaufen zu lassen. */
+    fun cancelRunning() = http.dispatcher.cancelAll()
+
     /** Aufraeumen laeuft im Hintergrund, damit der QR-Code nicht darauf warten muss. */
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cleanupRunning = AtomicBoolean(false)

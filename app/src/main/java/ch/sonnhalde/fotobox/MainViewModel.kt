@@ -542,6 +542,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // statt dass der Druck bis zu 25 s darauf wartet.
             runningUpload?.takeIf { it.job.isActive && it.id == id }?.let {
                 it.job.cancel()
+                uploader.cancelRunning(); nextcloud.cancelRunning() // sonst laeuft die blockierende Anfrage auf dem Netz weiter, das gleich wechselt
                 restartUpload = it
                 ui { st -> st.copy(upload = UploadState.Idle) }
             }

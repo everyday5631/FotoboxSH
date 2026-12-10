@@ -42,6 +42,9 @@ class SharePointUploader(
             }
         }
 
+    /** Bricht laufende Anfragen sofort ab (z. B. vor dem Wechsel ins Drucker-WLAN), statt sie auf dem toten Netz weiterlaufen zu lassen. */
+    fun cancelRunning() = http.dispatcher.cancelAll()
+
     private fun parseUrl(text: String): String? {
         val trimmed = text.trim()
         if (trimmed.startsWith("http")) return trimmed
