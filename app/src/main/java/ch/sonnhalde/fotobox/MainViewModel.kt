@@ -688,13 +688,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearHistory() {
+    /** Loescht den Verlauf auf dem Tablet; mit [revokeLinks] zusaetzlich die Nextcloud-Links (Dateien bleiben in Nextcloud). */
+    fun clearHistory(revokeLinks: Boolean) {
         viewModelScope.launch {
+            val config = _state.value.config
             // Wartende oder laufende Druckauftraege bleiben (der Druck ist Pflicht).
-            withContext(Dispatchers.IO) {
-                history.list().filter { it.printStatus != "pending" && it.printStatus != "printing" }.forEach { history.delete(it.id) }
+            val doomed = withContext(Dispatchers.IO) {
+                history.list().filter { it.printStatus != "pending" && it.printStatus != "printing" }
             }
+            var note: String? = null
+            if (revokeLinks) {
+                val urls = doomed.map { it.uploadUrl }.filter { it.isNotBlank() }
+                if (urls.isNotEmpty()) {
+                    if (config.uploadTarget != "nextcloud" || !uploadConfigured(config)) {
+                        note = "Links nicht widerrufen: Nextcloud ist nicht eingerichtet."
+                    } else {
+                        nextcloud.revokeLinks(config, urls).fold(
+                            onSuccess = { n -> note = "$n Nextcloud-Link${if (n == 1) "" else "s"} widerrufen." },
+                            onFailure = { e -> note = "Links in Nextcloud NICHT widerrufen (${e.message}). Die Fotos wurden trotzdem vom Tablet gelöscht." },
+                        )
+                    }
+                }
+            }
+            withContext(Dispatchers.IO) { doomed.forEach { history.delete(it.id) } }
             refreshHistory()
+            note?.let { n -> _state.update { it.copy(message = n) } }
         }
     }
 
