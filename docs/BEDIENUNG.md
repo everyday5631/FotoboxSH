@@ -73,7 +73,7 @@ Live-Vorschau (4:3). **Frontkamera** / **Rückkamera**, Schieberegler **Belichtu
 
 Die letzten Fotos (Standard 6, höchstens 24 Stunden; beides einstellbar) mit Vorschaubild, Uhrzeit sowie Status von Druck und Download. Ein Tippen öffnet die Grossansicht mit
 **Erneut drucken** (1–3 Abzüge; bei einem Fehler bis zu zweimal neu versucht, je mit 1 Abzug), **Erneut hochladen** (zeigt den neuen QR-Code), **Exportieren** (Dateien im Ordner «Downloads/Fotobox»)
-und **Löschen** (PIN). **Alle löschen** fragt zuerst nach und verlangt die PIN. Schlägt ein Druck fehl, steht am Reiter «(!)». Gäste sehen diese Liste nie.
+und **Löschen** (PIN). **Alle löschen** fragt zuerst nach (mit Häkchen «Download-Links in Nextcloud gleichzeitig widerrufen», standardmässig an; die Fotodateien in Nextcloud bleiben immer) und verlangt die PIN. Schlägt ein Druck fehl, steht am Reiter «(!)». Gäste sehen diese Liste nie.
 
 ### Reiter «Warteschlange»
 

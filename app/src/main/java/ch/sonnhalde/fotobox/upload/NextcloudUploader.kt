@@ -181,6 +181,50 @@ class NextcloudUploader(
         }
     }
 
+    /**
+     * Widerruft die oeffentlichen Links zu den angegebenen Freigabe-URLs (z. B. beim Loeschen aus dem Foto-Verlauf).
+     * Die Fotodateien in Nextcloud bleiben unberuehrt; es werden nur Freigaben vom Typ «Link» (shareType 3) auf
+     * eigene Fotos (`foto-<ms>.jpg` / `test-<ms>.jpg`) im Upload-Ordner geloescht, deren Token zu einer URL passt.
+     * Ergebnis: Anzahl widerrufener Links.
+     */
+    suspend fun revokeLinks(config: WcmConfig, urls: List<String>): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tokens = urls.map { it.trim().trimEnd('/').substringAfterLast('/') }.filter { it.isNotBlank() }.toSet()
+            if (tokens.isEmpty()) return@runCatching 0
+            val base = normalize(config.ncUrl)
+            val user = config.ncUser.trim().ifBlank { throw StepError("Eingabe", "Benutzername fehlt") }
+            if (config.ncPassword.isBlank()) throw StepError("Eingabe", "App-Passwort fehlt")
+            val folder = config.ncFolder.trim().trim('/').split('/').filter { it.isNotBlank() }
+            if (folder.isEmpty()) throw StepError("Eingabe", "Upload-Ordner fehlt")
+            val auth = Credentials.basic(user, config.ncPassword)
+            fun shares() = base.newBuilder().addPathSegments("ocs/v2.php/apps/files_sharing/api/v1/shares")
+            val listUrl = shares().addQueryParameter("format", "json")
+                .addQueryParameter("path", "/" + folder.joinToString("/")).addQueryParameter("subfiles", "true").build()
+            val json = step("Freigaben lesen", base) {
+                http.newCall(Request.Builder().url(listUrl).header("Authorization", auth).header("OCS-APIRequest", "true").get().build())
+                    .execute().use { r ->
+                        checkAuth("Freigaben lesen", r.code)
+                        if (!r.isSuccessful) throw StepError("Freigaben lesen", "HTTP ${r.code}")
+                        r.body?.string().orEmpty()
+                    }
+            }
+            val data = JSONObject(json).getJSONObject("ocs").optJSONArray("data") ?: return@runCatching 0
+            var revoked = 0
+            for (i in 0 until data.length()) {
+                val share = data.optJSONObject(i) ?: continue
+                if (share.optInt("share_type") != 3) continue
+                if (!OWN_FILE.matches(share.optString("path").substringAfterLast('/'))) continue
+                if (share.optString("token") !in tokens) continue
+                val id = share.optString("id").takeIf { it.isNotBlank() } ?: continue
+                val del = Request.Builder().url(shares().addPathSegment(id).addQueryParameter("format", "json").build())
+                    .header("Authorization", auth).header("OCS-APIRequest", "true").delete().build()
+                step("Link widerrufen", base) { http.newCall(del).execute().use { r -> if (r.isSuccessful || r.code == 404) revoked++ } }
+            }
+            Log.i(TAG, "Nextcloud: $revoked von ${tokens.size} Links widerrufen")
+            revoked
+        }
+    }
+
     private fun cleanupAsync(config: WcmConfig) {
         if (!config.ncRevokeLinks || config.ncShareHours <= 0) return
         if (!cleanupRunning.compareAndSet(false, true)) return

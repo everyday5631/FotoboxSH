@@ -138,8 +138,8 @@ fun SetupScreen(state: UiState, actions: Actions) {
             when (tab) {
                 SetupTab.System -> SystemTab(state, actions)
                 SetupTab.Printer -> {
-                    ConnectionSection(state, actions.onConfigChange, actions.onCheckConnection, actions.onTestPrinter)
                     PrinterWifiSection(state, actions)
+                    ConnectionSection(state, actions.onConfigChange, actions.onCheckConnection, actions.onTestPrinter)
                     PrintFormatSection(state, actions)
                 }
                 SetupTab.Upload -> UploadTab(state, actions)
@@ -219,8 +219,7 @@ private fun PrinterWifiSection(state: UiState, actions: Actions) {
         SonnField("Name des Drucker-WLANs (z. B. WCMPLUS-aed)", cfg.printerWifiSsid, KeyboardType.Text) { actions.onConfigQuiet(cfg.copy(printerWifiSsid = it)) }
         SonnField("Passwort des Drucker-WLANs", cfg.printerWifiPassword, KeyboardType.Password) { actions.onConfigQuiet(cfg.copy(printerWifiPassword = it)) }
         SonnField("Adresse des Druckers im Drucker-WLAN", cfg.printerWifiHost, KeyboardType.Uri) { actions.onConfigQuiet(cfg.copy(printerWifiHost = it)) }
-        SonnButton("Drucker-WLAN testen", primary = false, onClick = actions.onTestPrinterWifi)
-        state.printerTest?.let { Text(it, color = Sonn.Stone, fontSize = 13.sp) }
+        Text("Prüfen und Testen («Erneut prüfen», «Drucker testen», Testdruck) verbinden automatisch mit diesem WLAN, sobald der Schalter an ist.", color = Sonn.Stone, fontSize = 12.sp)
     }
 }
 
