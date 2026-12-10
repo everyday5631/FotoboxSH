@@ -6,7 +6,9 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
+import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -50,6 +52,26 @@ class PrinterNetwork(private val context: Context) {
         } finally {
             // Freigeben: Android kehrt danach ins vorherige WLAN zurueck.
             callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        }
+    }
+
+    /** Messung: Signalstaerke und Verbindungsgeschwindigkeit im Drucker-WLAN (Annahme: auf Android 10+ ohne Standort-Recht lesbar; sonst «nicht lesbar»). */
+    fun describe(network: Network): String = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val info = cm.getNetworkCapabilities(network)?.transportInfo as? android.net.wifi.WifiInfo
+        if (info == null) "WLAN-Signal: nicht lesbar"
+        else "WLAN-Signal im Drucker-WLAN: ${info.rssi} dBm, Verbindung ${info.linkSpeed} Mbit/s, ${info.frequency} MHz"
+    }.getOrDefault("WLAN-Signal: nicht lesbar")
+
+    /** Messung: wartet, bis Android wieder ein Netz mit Internet meldet; Dauer in ms (0 = schon da) oder null nach [timeoutMs]. */
+    suspend fun awaitInternet(timeoutMs: Long): Long? {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val t0 = SystemClock.elapsedRealtime()
+        while (true) {
+            val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+            if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) return SystemClock.elapsedRealtime() - t0
+            if (SystemClock.elapsedRealtime() - t0 > timeoutMs) return null
+            delay(250)
         }
     }
 }

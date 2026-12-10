@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 /** Minimaler IPP-Codec (RFC 8010/8011) fuer Get-Printer-Attributes und Print-Job. */
 object Ipp {
     const val OP_PRINT_JOB = 0x0002
+    const val OP_GET_JOB_ATTRIBUTES = 0x0009
     const val OP_GET_PRINTER_ATTRIBUTES = 0x000B
 
     private class Writer {
@@ -37,6 +38,17 @@ object Ipp {
         for (a in listOf("printer-state", "printer-state-reasons", "document-format-supported", "media-supported", "media-default")) {
             w.str(0x44, "", a)
         }
+        w.u8(0x03)
+        return w.out.toByteArray()
+    }
+
+    /** Get-Job-Attributes: Zustand eines Auftrags (job-state: 3 wartet, 4 angehalten, 5 wird gedruckt, 6 gestoppt, 7 abgebrochen, 8 abgebrochen (Drucker), 9 fertig). */
+    fun getJobAttributes(ippUri: String, jobId: Int): ByteArray {
+        val w = Writer()
+        header(w, OP_GET_JOB_ATTRIBUTES, ippUri)
+        w.int(0x21, "job-id", jobId)
+        w.str(0x44, "requested-attributes", "job-state")
+        for (a in listOf("job-state-reasons", "job-state-message")) w.str(0x44, "", a)
         w.u8(0x03)
         return w.out.toByteArray()
     }

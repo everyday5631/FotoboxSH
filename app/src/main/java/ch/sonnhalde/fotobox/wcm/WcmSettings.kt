@@ -38,12 +38,10 @@ data class WcmConfig(
     val backgroundHairModel: Boolean = true,
     /** Countdown vor der Aufnahme in Sekunden. */
     val timerSeconds: Int = 3,
-    /** Ueberschrift und Knopf-Text auf dem Startbildschirm des Retail-Modus. */
     /** Kamera: Belichtungskorrektur (Index) und Zoom, wie bei UpReach «Camera settings». */
     val exposureIndex: Int = 0,
     val zoomRatio: Float = 1f,
-    /** Druckformat: IPP-Papiername (leer = automatisch «4x6»), Skalierung, Ausrichtung und Drehung des Bildes. */
-    val printMedia: String = "",
+    /** Druckformat: Warteschlange, Skalierung, Ausrichtung und Drehung des Bildes. */
     /** Gewuenschte Druckwarteschlange (Teil des Namens, z. B. «4x6»); leer = automatisch 4x6. */
     val printerQueue: String = "",
     /** Zum Drucken automatisch ins Drucker-WLAN (WCMPlus-Hotspot) wechseln und danach zurueck ins Internet-WLAN. */
@@ -64,6 +62,7 @@ data class WcmConfig(
     /** Freigabe-Links nach Ablauf der Gueltigkeit widerrufen (Link loeschen, Foto bleibt); macht die Frist stundengenau. */
     val ncRevokeLinks: Boolean = true,
     val ncFolder: String = "Fotobox",
+    /** Ueberschrift und Knopf-Text auf dem Startbildschirm des Retail-Modus. */
     val startTitle: String = "Ein Moment für Sie und Ihre Liebsten",
     val startButton: String = "jetzt starten",
     /** Zeit ohne Eingabe auf dem Ergebnis-Bildschirm, nach der es zurueck zum Start geht (pausiert waehrend des Druckens). */
@@ -72,6 +71,8 @@ data class WcmConfig(
     val historyCount: Int = 6,
     /** ... hoechstens so viele Stunden (aelteres wird geloescht). */
     val historyHours: Int = 24,
+    /** Messung (Traktandum 40): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
+    val printMeasureJob: Boolean = false,
 ) {
     companion object {
         /** Standardadresse des WCMPlus-Portals (laut Anleitung 192.168.4.1). */
@@ -104,7 +105,6 @@ class WcmSettings(context: Context) {
         timerSeconds = prefs.getInt("timerSeconds", 3),
         exposureIndex = prefs.getInt("exposureIndex", 0),
         zoomRatio = prefs.getFloat("zoomRatio", 1f),
-        printMedia = prefs.getString("printMedia", "").orEmpty(),
         printerQueue = prefs.getString("printerQueue", "").orEmpty(),
         printerWifiSwitch = prefs.getBoolean("printerWifiSwitch", false),
         printerWifiSsid = prefs.getString("printerWifiSsid", "").orEmpty(),
@@ -125,6 +125,7 @@ class WcmSettings(context: Context) {
         resultTimeoutSeconds = prefs.getInt("resultTimeoutSeconds", 90).coerceIn(20, 600),
         historyCount = prefs.getInt("historyCount", 6).coerceIn(1, 50),
         historyHours = prefs.getInt("historyHours", 24).coerceIn(1, 720),
+        printMeasureJob = prefs.getBoolean("printMeasureJob", false),
     )
 
     fun save(config: WcmConfig) {
@@ -148,7 +149,6 @@ class WcmSettings(context: Context) {
             .putInt("timerSeconds", config.timerSeconds)
             .putInt("exposureIndex", config.exposureIndex)
             .putFloat("zoomRatio", config.zoomRatio)
-            .putString("printMedia", config.printMedia.trim())
             .putString("printerQueue", config.printerQueue.trim())
             .putBoolean("printerWifiSwitch", config.printerWifiSwitch)
             .putString("printerWifiSsid", config.printerWifiSsid.trim())
@@ -169,6 +169,7 @@ class WcmSettings(context: Context) {
             .putInt("resultTimeoutSeconds", config.resultTimeoutSeconds.coerceIn(20, 600))
             .putInt("historyCount", config.historyCount.coerceIn(1, 50))
             .putInt("historyHours", config.historyHours.coerceIn(1, 720))
+            .putBoolean("printMeasureJob", config.printMeasureJob)
             .apply()
     }
 }

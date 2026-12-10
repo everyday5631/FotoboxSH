@@ -1,5 +1,7 @@
 package ch.sonnhalde.fotobox.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -27,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,13 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowInsetsControllerCompat
 import ch.sonnhalde.fotobox.AppVersion
 import ch.sonnhalde.fotobox.MAX_COPIES
 import ch.sonnhalde.fotobox.R
@@ -80,44 +86,48 @@ fun SetupScreen(state: UiState, actions: Actions) {
             onSubmit = { pin -> actions.onCheckPin(pin).also { ok -> if (ok) { askExit = false; actions.onExitApp() } } })
     }
     val cfg = state.config
+    LightStatusBar()
 
     Column(Modifier.fillMaxSize().background(Sonn.Cream)) {
-        // Kopfleiste mit Reitern
-        Row(
-            Modifier.fillMaxWidth().background(Sonn.Navy).statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.sonnhalde_logo_zusatz_neg),
-                contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
-                modifier = Modifier.height(34.dp),
-            )
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (t in SetupTab.values()) {
-                    val active = t == tab
-                    Text(
-                        t.label + when {
-                            t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
-                            // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
-                            t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
-                            else -> ""
-                        },
-                        color = if (active) Sonn.Navy else Color(0xFFC8D2DC), fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.HeadingGold else Color.Transparent)
-                            .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+        // Kopfleiste mit Reitern: cremefarben (Grundton der Marke), farbiges Logo, Sonnengelb-Linie darunter
+        Column(Modifier.fillMaxWidth().background(Sonn.Cream)) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.sonnhalde_logo),
+                    contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
+                    modifier = Modifier.height(40.dp),
+                )
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (t in SetupTab.values()) {
+                        val active = t == tab
+                        Text(
+                            t.label + when {
+                                t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
+                                // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
+                                t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
+                                else -> ""
+                            },
+                            color = if (active) Sonn.Anthrazit else Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.Sun else Color.Transparent)
+                                .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
+                // Kennzeichnung: das hier ist die Einrichtung, nicht die Gaesteansicht (Gelb ist auf Hell keine Schriftfarbe: Gold-Deep).
+                Text(
+                    "ENTWICKLERMODUS", color = Sonn.GoldDeep, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, Sonn.GoldDeep, MaterialShape).padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                // Ausschalten-Symbol: App beenden (nach PIN)
+                Icon(
+                    painter = painterResource(R.drawable.ic_power), contentDescription = "App beenden", tint = Sonn.Navy,
+                    modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
+                )
             }
-            // Kennzeichnung: das hier ist die Einrichtung, nicht die Gaesteansicht.
-            Text(
-                "ENTWICKLERMODUS", color = Sonn.LogoGold, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp,
-                modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, Sonn.LogoGold, MaterialShape).padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            // Ausschalten-Symbol: App beenden (nach PIN)
-            Icon(
-                painter = painterResource(R.drawable.ic_power), contentDescription = "App beenden", tint = Sonn.Cream,
-                modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
-            )
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
         }
 
         Column(
@@ -153,10 +163,33 @@ fun SetupScreen(state: UiState, actions: Actions) {
             Button(
                 onClick = actions.onStartRetail,
                 shape = MaterialShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Sonn.NavyDeep, contentColor = Sonn.Cream),
+                colors = ButtonDefaults.buttonColors(containerColor = Sonn.Sun, contentColor = Sonn.Anthrazit),
                 modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text("Start", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("Start", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Sonn.Anthrazit) }
             Text("Aktive Konfiguration: SONNHALDE · ${AppVersion.label}", color = Sonn.Stone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** Statusleiste passend zur hellen Kopfleiste (dunkle Symbole); beim Verlassen des Setups wieder wie vorher. */
+@Suppress("DEPRECATION") // statusBarColor: ab Android 15 wirkungslos (randlos), davor noetig
+@Composable
+private fun LightStatusBar() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val controller = WindowInsetsControllerCompat(window, view)
+            val oldLight = controller.isAppearanceLightStatusBars
+            val oldColor = window.statusBarColor
+            controller.isAppearanceLightStatusBars = true
+            window.statusBarColor = Sonn.Cream.toArgb()
+            onDispose {
+                controller.isAppearanceLightStatusBars = oldLight
+                window.statusBarColor = oldColor
+            }
         }
     }
 }
@@ -217,6 +250,16 @@ private fun PrintFormatSection(state: UiState, actions: Actions) {
             actions.onConfigQuiet(cfg.copy(printRotation = it))
         }
         SonnButton("Testdruck (Foto mit Banner)", primary = true, onClick = actions.onTestPrint)
+        SectionTitle("Drucker", "Druck-Geschwindigkeit messen")
+        Text(
+            "Misst, wie lange die einzelnen Schritte dauern (WLAN-Wechsel, Druckersuche, Senden). Die Zeiten stehen im Log (Tag «Fotobox», «Druckzeit») " +
+                "und bei jedem Foto im Reiter «Fotos». Der Knopf druckt nichts.",
+            color = Sonn.Stone, fontSize = 13.sp,
+        )
+        SettingSwitch("Beim Drucken auch die Zeit im Drucker messen (Auftragsstatus abfragen)", cfg.printMeasureJob) { actions.onConfigQuiet(cfg.copy(printMeasureJob = it)) }
+        Text("Nur zum Messen einschalten: Das Tablet bleibt bis zum Ende des Druckauftrags im Drucker-WLAN, der Druck dauert für die Gäste dadurch länger.", color = Sonn.Stone, fontSize = 12.sp)
+        SonnButton("Messung ohne Papier", primary = false, onClick = actions.onTestPrintSpeed)
+        state.printSpeedTest?.let { Text(it, color = if (it.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp) }
         Text("Kunden können bis zu $MAX_COPIES Abzüge drucken.", color = Sonn.Stone, fontSize = 13.sp)
     }
 }
@@ -264,9 +307,36 @@ private fun UploadSection(state: UiState, actions: Actions) {
     }
 }
 
-/** Aussehen: was die Gaeste sehen (Banner, Foto-Hintergruende, Startbildschirm). Wird je Anlass angepasst. */
+/**
+ * Aussehen: was die Gaeste sehen, in der Reihenfolge ihres Weges: Startbildschirm, Foto-Hintergrund, Banner.
+ * Wird je Anlass angepasst.
+ */
 @Composable
 private fun LookTab(state: UiState, actions: Actions) {
+    StartScreenSection(state, actions)
+    BackgroundSection(state, actions)
+    BannerSection(state, actions)
+}
+
+/** Startbildschirm der Gaeste: Ueberschrift, Text des Knopfs und eigenes Startbild. */
+@Composable
+private fun StartScreenSection(state: UiState, actions: Actions) {
+    val cfg = state.config
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Gäste", "Startbildschirm")
+        SonnField("Überschrift", cfg.startTitle, KeyboardType.Text, singleLine = false) { actions.onConfigQuiet(cfg.copy(startTitle = Graphemes.take(it, 60))) }
+        SonnField("Text des Start-Knopfs", cfg.startButton, KeyboardType.Text) { actions.onConfigQuiet(cfg.copy(startButton = Graphemes.take(it, 24))) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(actions.onPickBackground) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SonnButton("Startbild wählen", primary = false, onClick = { picker.launch("image/*") })
+            SonnButton("Startbild entfernen", primary = false, onClick = actions.onClearBackground)
+        }
+    }
+}
+
+/** Banner unten auf dem Foto: Texte, Farbe, Deckkraft, Logo und Vorschau. */
+@Composable
+private fun BannerSection(state: UiState, actions: Actions) {
     val context = LocalContext.current
     val cfg = state.config
 
@@ -294,7 +364,7 @@ private fun LookTab(state: UiState, actions: Actions) {
             value = alpha, onValueChange = { alpha = it },
             onValueChangeFinished = { actions.onConfigQuiet(cfg.copy(bannerAlpha = alpha.roundToInt())) },
             valueRange = 0f..100f, steps = 9,
-            colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.HeadingGold),
+            colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.Sun),
         )
         Text("Unter 100 % liegt der Banner durchscheinend auf dem Foto, bei 100 % unter dem Foto.", color = Sonn.Stone, fontSize = 12.sp)
 
@@ -316,22 +386,6 @@ private fun LookTab(state: UiState, actions: Actions) {
             Image(digital.asImageBitmap(), contentDescription = "Vorschau digital", modifier = Modifier.fillMaxWidth().border(1.dp, Sonn.Line, MaterialShape))
         }
     }
-
-
-    BackgroundSection(state, actions)
-
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Retail-Modus", "Startbildschirm")
-        SonnField("Überschrift", cfg.startTitle, KeyboardType.Text, singleLine = false) { actions.onConfigQuiet(cfg.copy(startTitle = Graphemes.take(it, 60))) }
-        SonnField("Text des Start-Knopfs", cfg.startButton, KeyboardType.Text) { actions.onConfigQuiet(cfg.copy(startButton = Graphemes.take(it, 24))) }
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(actions.onPickBackground) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SonnButton("Hintergrundbild wählen", primary = false, onClick = { picker.launch("image/*") })
-            SonnButton("Entfernen", primary = false, onClick = actions.onClearBackground)
-        }
-    }
-
 }
 
 /** Ablauf fuer die Gaeste: Timer, Auto-Druck, Zeitlimit. */
@@ -356,7 +410,7 @@ private fun FlowTab(state: UiState, actions: Actions) {
             value = timeout, onValueChange = { timeout = it },
             onValueChangeFinished = { actions.onConfigQuiet(cfg.copy(resultTimeoutSeconds = (timeout / 10).roundToInt() * 10)) },
             valueRange = 30f..300f, steps = 26,
-            colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.HeadingGold),
+            colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.Sun),
         )
         Text("Solange gedruckt wird, läuft die Zeit nicht ab (höchstens 5 Minuten pro Druckschritt).", color = Sonn.Stone, fontSize = 12.sp)
     }
@@ -458,7 +512,7 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SonnButton("Bild hinzufügen (Galerie)", primary = false, onClick = { picker.launch("image/*") })
+            SonnButton("Foto-Hintergrund hinzufügen (Galerie)", primary = false, onClick = { picker.launch("image/*") })
             val custom = items.firstOrNull { it.id == selected && !it.builtIn }
             if (custom != null) SonnButton("Ausgewähltes Bild löschen", primary = false, onClick = { actions.onDeleteBackground(custom.id) })
         }
@@ -496,7 +550,7 @@ private fun BackgroundTile(selected: Boolean, label: String, onClick: () -> Unit
             Modifier.size(width = 132.dp, height = 92.dp)
                 .clip(MaterialShape)
                 .background(Sonn.Surface)
-                .border(if (selected) 3.dp else 1.dp, if (selected) Sonn.HeadingGold else Sonn.Line, MaterialShape)
+                .border(if (selected) 3.dp else 1.dp, if (selected) Sonn.Sun else Sonn.Line, MaterialShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
