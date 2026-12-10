@@ -72,6 +72,8 @@ data class WcmConfig(
     val historyCount: Int = 6,
     /** ... hoechstens so viele Stunden (aelteres wird geloescht). */
     val historyHours: Int = 24,
+    /** Messung (Traktandum 40): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
+    val printMeasureJob: Boolean = false,
 ) {
     companion object {
         /** Standardadresse des WCMPlus-Portals (laut Anleitung 192.168.4.1). */
@@ -125,6 +127,7 @@ class WcmSettings(context: Context) {
         resultTimeoutSeconds = prefs.getInt("resultTimeoutSeconds", 90).coerceIn(20, 600),
         historyCount = prefs.getInt("historyCount", 6).coerceIn(1, 50),
         historyHours = prefs.getInt("historyHours", 24).coerceIn(1, 720),
+        printMeasureJob = prefs.getBoolean("printMeasureJob", false),
     )
 
     fun save(config: WcmConfig) {
@@ -169,6 +172,7 @@ class WcmSettings(context: Context) {
             .putInt("resultTimeoutSeconds", config.resultTimeoutSeconds.coerceIn(20, 600))
             .putInt("historyCount", config.historyCount.coerceIn(1, 50))
             .putInt("historyHours", config.historyHours.coerceIn(1, 720))
+            .putBoolean("printMeasureJob", config.printMeasureJob)
             .apply()
     }
 }

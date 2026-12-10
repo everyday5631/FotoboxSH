@@ -59,15 +59,25 @@ class IppPrinter(
     }
 
     /** Sucht ALLE Druckwarteschlangen (mDNS + uebliche Pfade) parallel; Fehlschlag mit Auflistung der Versuche. */
-    suspend fun discoverAll(config: WcmConfig): Result<List<Found>> = withContext(Dispatchers.IO) {
-        if (config.printerUri.isBlank()) cachedAll.takeIf { it.isNotEmpty() }?.let { return@withContext Result.success(it) }
+    suspend fun discoverAll(config: WcmConfig, timings: PrintTimings? = null): Result<List<Found>> = withContext(Dispatchers.IO) {
+        if (config.printerUri.isBlank()) cachedAll.takeIf { it.isNotEmpty() }?.let {
+            timings?.note("Suche: Warteschlange aus dem Zwischenspeicher (keine Abfrage)")
+            return@withContext Result.success(it)
+        }
         val tried = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val probes = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val searchStart = android.os.SystemClock.elapsedRealtime()
+        val candidateList = candidates(config).distinct()
+        timings?.note("Suche: Kandidatenliste nach ${android.os.SystemClock.elapsedRealtime() - searchStart} ms (mDNS ${if (useMdns) "an" else "aus"}), ${candidateList.size} Pfade")
         val found = coroutineScope {
-            candidates(config).distinct().map { candidate ->
+            candidateList.map { candidate ->
                 async {
                     val (ipp, httpUrl) = normalize(candidate)
+                    val t0 = android.os.SystemClock.elapsedRealtime()
                     val attempt = runCatching { post(httpUrl, Ipp.getPrinterAttributes(ipp)) }
                     val resp = attempt.getOrNull()
+                    probes += "${ipp.substringAfter("631")} ${android.os.SystemClock.elapsedRealtime() - t0} ms " +
+                        (if (resp != null && resp.ok) "ok" else (resp?.statusText() ?: attempt.exceptionOrNull()?.javaClass?.simpleName ?: "Fehler"))
                     if (resp != null && resp.ok) {
                         Found(ipp, httpUrl, resp)
                     } else {
@@ -77,6 +87,7 @@ class IppPrinter(
                 }
             }.awaitAll().filterNotNull().distinctBy { it.ippUri }
         }
+        timings?.note("Suche je Pfad: " + probes.sorted().joinToString("; "))
         if (found.isEmpty()) {
             Result.failure(IllegalStateException("Drucker nicht gefunden:\n" + tried.sorted().joinToString("\n")))
         } else {
@@ -84,18 +95,30 @@ class IppPrinter(
         }
     }
 
-    suspend fun discover(config: WcmConfig): Result<Found> = discoverAll(config).map { pick(it, config) }
+    suspend fun discover(config: WcmConfig, timings: PrintTimings? = null): Result<Found> = discoverAll(config, timings).map { pick(it, config) }
+
+    /** Antwortzeit des Druckers: [n] mal Get-Printer-Attributes auf der gewaehlten Warteschlange, je in Millisekunden (-1 = Fehler). */
+    suspend fun roundTrips(found: Found, n: Int): List<Long> = withContext(Dispatchers.IO) {
+        List(n) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val ok = runCatching { post(found.httpUrl, Ipp.getPrinterAttributes(found.ippUri)).ok }.getOrDefault(false)
+            if (ok) android.os.SystemClock.elapsedRealtime() - t0 else -1L
+        }
+    }
 
     /**
      * Druckt das Foto. Welches Format der Druckserver annimmt, steht in «document-format-supported»:
      * JPEG direkt, sonst als PDF verpackt, sonst als octet-stream (Server erkennt den Typ selbst).
      */
-    suspend fun printJpeg(config: WcmConfig, jpeg: ByteArray, imgW: Int, imgH: Int, copies: Int = 1): Result<String> {
-        val printer = discover(config).getOrElse { return Result.failure(it) }
+    suspend fun printJpeg(
+        config: WcmConfig, jpeg: ByteArray, imgW: Int, imgH: Int, copies: Int = 1,
+        timings: PrintTimings? = null,
+    ): Result<String> {
+        val printer = discover(config, timings).also { timings?.mark("Suche Drucker") }.getOrElse { return Result.failure(it) }
         val formats = printer.info.attrs["document-format-supported"].orEmpty()
         val (mime, data) = when {
             formats.isEmpty() || "image/jpeg" in formats -> "image/jpeg" to jpeg
-            "application/pdf" in formats -> "application/pdf" to PdfWrap.jpegToPdf(jpeg, imgW, imgH)
+            "application/pdf" in formats -> "application/pdf" to PdfWrap.jpegToPdf(jpeg, imgW, imgH).also { timings?.mark("PDF verpacken") }
             "application/octet-stream" in formats -> "application/octet-stream" to jpeg
             else -> return Result.failure(IllegalStateException("Drucker nimmt weder JPEG noch PDF an (unterstützt: ${formats.joinToString()})"))
         }
@@ -116,12 +139,15 @@ class IppPrinter(
             Ipp.JobOptions(copies = copies),
         ).distinct()
         var lastError = "unbekannt"
+        timings?.note("Gesendet: ${printer.queueName}, $mime, ${data.size / 1024} kB (JPEG ${jpeg.size / 1024} kB, ${imgW}x$imgH), $copies Abzug/Abzüge")
         for (options in attempts) {
             val result = withContext(Dispatchers.IO) {
                 runCatching { post(printer.httpUrl, Ipp.printJob(printer.ippUri, "Sonnhalde Foto", mime, options, data)) }
             }
             val resp = result.getOrNull()
+            timings?.mark("Senden (bis Antwort des Druckers)")
             if (resp != null && resp.ok) {
+                if (config.printMeasureJob && timings != null) pollJob(printer, resp.attrs["job-id"]?.firstOrNull()?.toIntOrNull(), timings)
                 val what = "${printer.queueName} ($mime)"
                 return Result.success(if (copies > 1) "$copies Abzüge an $what gesendet." else "Foto an $what gesendet.")
             }
@@ -129,6 +155,40 @@ class IppPrinter(
         }
         cachedAll = emptyList() // Adresse neu suchen, falls sich der Drucker bewegt hat
         return Result.failure(IllegalStateException("Drucker hat den Auftrag abgelehnt ($lastError)"))
+    }
+
+    /**
+     * Nur fuer die Messung: fragt den Auftragsstatus ab, bis er fertig ist (hoechstens 3 Minuten), und notiert, wann der Drucker
+     * welchen Zustand gemeldet hat (Sekunden seit der Antwort auf das Senden). Kennt der WCMPlus den Befehl nicht, steht das als Hinweis.
+     */
+    private suspend fun pollJob(printer: Found, jobId: Int?, timings: PrintTimings) {
+        if (jobId == null) { timings.note("Auftragsstatus: Drucker nannte keine Auftragsnummer"); return }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val seen = mutableListOf<String>()
+        var lastState = ""
+        while (android.os.SystemClock.elapsedRealtime() - t0 < 180_000L) {
+            val resp = withContext(Dispatchers.IO) { runCatching { post(printer.httpUrl, Ipp.getJobAttributes(printer.ippUri, jobId)) } }.getOrNull()
+            if (resp == null || !resp.ok) {
+                seen += "Abfrage nicht möglich (${resp?.statusText() ?: "keine Antwort"})"
+                break
+            }
+            val state = resp.attrs["job-state"]?.firstOrNull().orEmpty()
+            val reasons = resp.attrs["job-state-reasons"].orEmpty().joinToString(",")
+            val label = "${jobStateName(state)}${if (reasons.isNotBlank() && reasons != "none") " ($reasons)" else ""}"
+            if (label != lastState) {
+                seen += "$label nach ${PrintTimings.sec(android.os.SystemClock.elapsedRealtime() - t0)} s"
+                lastState = label
+            }
+            if (state in listOf("7", "8", "9")) break
+            delay(500)
+        }
+        timings.mark("Auftrag im Drucker (bis fertig gemeldet)")
+        timings.note("Auftrag #$jobId: " + seen.joinToString(" → "))
+    }
+
+    private fun jobStateName(state: String) = when (state) {
+        "3" -> "wartet"; "4" -> "angehalten"; "5" -> "wird gedruckt"; "6" -> "gestoppt"
+        "7" -> "abgebrochen"; "8" -> "abgebrochen (Drucker)"; "9" -> "fertig"; else -> "Zustand $state"
     }
 
     private fun post(httpUrl: String, body: ByteArray): Ipp.Response {
