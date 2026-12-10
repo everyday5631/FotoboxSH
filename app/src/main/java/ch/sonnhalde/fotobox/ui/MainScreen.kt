@@ -102,7 +102,7 @@ class Actions(
     val onReupload: (String) -> Unit,
     val onExportEntry: (String) -> Unit,
     val onDeleteEntry: (String) -> Unit,
-    val onClearHistory: () -> Unit,
+    val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )
 
 @Composable
