@@ -46,6 +46,7 @@ Neue Traktanden unten an die Tabelle anhängen (nächste freie Nummer), erledigt
 | 36 | **QR-Upload komplett abschaltbar (Wunsch vom 10.12.):** Ein Schalter, mit dem der Upload samt QR-Code ganz deaktiviert wird (kein Hochladen, kein QR-Code auf dem Ergebnis, keine Upload-Warteschlange); Foto und Druck laufen weiter. Entwurf in «Details J». | offen, Auslegung zu bestätigen |
 | 37 | **Zwischenspeicher («Fotos»): Bulk-Export als ZIP (Wunsch vom 10.12.):** Alle (oder ausgewählte) Fotos des Verlaufs in einem Schritt als ZIP exportieren statt einzeln. Entwurf in «Details J». | offen, Auslegung zu bestätigen |
 | 38 | **Zwischenspeicher: «Alle» statt nur 20 (Wunsch vom 10.12.):** Bei «Anzahl Fotos im Verlauf» zusätzlich «Alle» wählbar (heute 3, 6, 10, 20; intern höchstens 50). Entwurf in «Details J». | offen, Auslegung zu bestätigen |
+| 39 | **«Alle löschen» mit Nextcloud-Links widerrufen (Wunsch vom 10.12.):** Im Dialog «Alle Fotos im Verlauf löschen?» gibt es ein Häkchen «Download-Links in Nextcloud gleichzeitig widerrufen» (Standard an, nur sichtbar, wenn Fotos einen Link haben). Es werden nur die öffentlichen Links eigener Fotos widerrufen (Zuordnung über den Link-Token), die Fotodateien in Nextcloud bleiben immer als Backup. Schlägt der Widerruf fehl, wird trotzdem lokal gelöscht und eine Meldung gezeigt. Einzelnes «Löschen» ist unverändert (nur lokal). | gebaut, auf dem Tablet ungetestet |
 
 ### Details A: Ausführung der neuen Traktanden 16, 17 und 20 (Entwurf, **nichts davon ist umgesetzt**)
 
