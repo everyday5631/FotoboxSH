@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,13 +186,13 @@ internal fun SectionTitle(eyebrow: String, title: String) {
     Column {
         Text(eyebrow.uppercase(), color = Sonn.GoldDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text(title, color = Sonn.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
-        Box(Modifier.padding(top = 8.dp).size(width = 48.dp, height = 3.dp).background(Sonn.HeadingGold))
+        Box(Modifier.padding(top = 8.dp).size(width = 48.dp, height = 3.dp).background(Sonn.Sun))
     }
 }
 
 @Composable
 internal fun ConnectionSection(state: UiState, onConfigChange: (WcmConfig) -> Unit, onCheck: () -> Unit, onTestPrinter: () -> Unit) {
-    var editing by remember { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var draft by remember(state.config) { mutableStateOf(state.config) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,19 +218,20 @@ internal fun ConnectionSection(state: UiState, onConfigChange: (WcmConfig) -> Un
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SonnButton("Erneut prüfen", onClick = onCheck, primary = true)
-            SonnButton(if (editing) "Schliessen" else "Einstellungen", onClick = { editing = !editing }, primary = false)
+            SonnButton("Drucker testen", primary = false, onClick = onTestPrinter)
         }
-
-        SonnButton("Drucker testen", primary = false, onClick = onTestPrinter)
         state.printerTest?.let { Text(it, color = Sonn.Stone, fontSize = 13.sp) }
 
-        if (editing) {
+        // Erweiterte Verbindungsangaben: nur noetig, wenn der Drucker nicht von selbst gefunden wird.
+        SonnButton(if (advanced) "Erweiterte Verbindung ausblenden" else "Erweiterte Verbindung anzeigen", primary = false, onClick = { advanced = !advanced })
+        if (advanced) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SonnField("Adresse von WCMPlus", draft.baseUrl, KeyboardType.Uri) { draft = draft.copy(baseUrl = it) }
-                SonnField("Pfad für Verbindungstest", draft.statusPath, KeyboardType.Uri) { draft = draft.copy(statusPath = it) }
-                SonnField("Token (optional)", draft.token, KeyboardType.Password) { draft = draft.copy(token = it) }
-                SonnField("Drucker-Adresse IPP (leer = automatisch)", draft.printerUri, KeyboardType.Uri) { draft = draft.copy(printerUri = it) }
-                SonnButton("Speichern", primary = true, onClick = { onConfigChange(draft); editing = false })
+                Text("Nur ändern, wenn der Drucker nicht automatisch gefunden wird. Die Werte gelten erst nach «Verbindung speichern» und lösen dann eine neue Prüfung aus.", color = Sonn.Stone, fontSize = 12.sp)
+                SonnField("Adresse von WCMPlus (Standard: ${WcmConfig.DEFAULT_BASE_URL})", draft.baseUrl, KeyboardType.Uri) { draft = draft.copy(baseUrl = it) }
+                SonnField("Pfad für Verbindungstest (Standard: /)", draft.statusPath, KeyboardType.Uri) { draft = draft.copy(statusPath = it) }
+                SonnField("Zugangs-Token (leer = keines)", draft.token, KeyboardType.Password) { draft = draft.copy(token = it) }
+                SonnField("Drucker-Adresse IPP (leer = automatisch suchen)", draft.printerUri, KeyboardType.Uri) { draft = draft.copy(printerUri = it) }
+                SonnButton("Verbindung speichern", primary = true, onClick = { onConfigChange(draft); advanced = false })
             }
         }
     }
@@ -286,10 +288,10 @@ internal fun SonnButton(label: String, primary: Boolean, onDark: Boolean = false
             enabled = enabled,
             shape = MaterialShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Sonn.HeadingGold, contentColor = Sonn.Navy,
+                containerColor = Sonn.Sun, contentColor = Sonn.Anthrazit,
                 disabledContainerColor = Sonn.Line, disabledContentColor = Sonn.Stone,
             ),
-        ) { Text(label, fontWeight = FontWeight.Bold) }
+        ) { Text(label, fontWeight = FontWeight.Bold, color = if (enabled) Sonn.Anthrazit else Sonn.Stone) }
     } else {
         val tone = if (onDark) Sonn.Cream else Sonn.Navy
         OutlinedButton(
@@ -298,7 +300,7 @@ internal fun SonnButton(label: String, primary: Boolean, onDark: Boolean = false
             shape = MaterialShape,
             border = BorderStroke(1.5.dp, if (enabled) tone else Sonn.Line),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = tone, disabledContentColor = Sonn.Stone),
-        ) { Text(label, fontWeight = FontWeight.Bold) }
+        ) { Text(label, fontWeight = FontWeight.Bold, color = if (enabled) tone else Sonn.Stone) }
     }
 }
 
