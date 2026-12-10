@@ -217,6 +217,16 @@ private fun PrintFormatSection(state: UiState, actions: Actions) {
             actions.onConfigQuiet(cfg.copy(printRotation = it))
         }
         SonnButton("Testdruck (Foto mit Banner)", primary = true, onClick = actions.onTestPrint)
+        SectionTitle("Drucker", "Druck-Geschwindigkeit messen")
+        Text(
+            "Misst, wie lange die einzelnen Schritte dauern (WLAN-Wechsel, Druckersuche, Senden). Die Zeiten stehen im Log (Tag «Fotobox», «Druckzeit») " +
+                "und bei jedem Foto im Reiter «Fotos». Der Knopf druckt nichts.",
+            color = Sonn.Stone, fontSize = 13.sp,
+        )
+        SettingSwitch("Beim Drucken auch die Zeit im Drucker messen (Auftragsstatus abfragen)", cfg.printMeasureJob) { actions.onConfigQuiet(cfg.copy(printMeasureJob = it)) }
+        Text("Nur zum Messen einschalten: Das Tablet bleibt bis zum Ende des Druckauftrags im Drucker-WLAN, der Druck dauert für die Gäste dadurch länger.", color = Sonn.Stone, fontSize = 12.sp)
+        SonnButton("Messung ohne Papier", primary = false, onClick = actions.onTestPrintSpeed)
+        state.printSpeedTest?.let { Text(it, color = if (it.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp) }
         Text("Kunden können bis zu $MAX_COPIES Abzüge drucken.", color = Sonn.Stone, fontSize = 13.sp)
     }
 }

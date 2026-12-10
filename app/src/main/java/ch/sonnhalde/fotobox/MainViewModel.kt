@@ -17,6 +17,7 @@ import ch.sonnhalde.fotobox.photo.HistoryEntry
 import ch.sonnhalde.fotobox.photo.PhotoHistory
 import ch.sonnhalde.fotobox.photo.PhotoComposer
 import ch.sonnhalde.fotobox.print.IppPrinter
+import ch.sonnhalde.fotobox.print.PrintTimings
 import ch.sonnhalde.fotobox.print.PrinterNetwork
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -83,6 +84,8 @@ data class UiState(
     /** Fotos, die noch nicht nach SharePoint hochgeladen werden konnten. */
     val queueCount: Int = 0,
     val printerTest: String? = null,
+    /** Ergebnis der Druck-Zeitmessung ohne Papier (Setup, Reiter «Drucker»). */
+    val printSpeedTest: String? = null,
     /** Ergebnis des Upload-Tests im Setup (Text und QR-Code zum Link). */
     val uploadTestText: String? = null,
     val uploadTestQr: Bitmap? = null,
@@ -451,18 +454,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun printerWifiActive(c: WcmConfig = _state.value.config) = c.printerWifiSwitch && c.printerWifiSsid.isNotBlank()
 
     /** Verbindet voruebergehend mit dem Drucker-WLAN, druckt und gibt es wieder frei (Android kehrt ins Internet-WLAN zurueck). */
-    private suspend fun printViaPrinterWifi(config: WcmConfig, img: PrintImage, copies: Int, stage: (String) -> Unit): Result<String> {
+    private suspend fun printViaPrinterWifi(config: WcmConfig, img: PrintImage, copies: Int, stage: (String) -> Unit, timings: PrintTimings): Result<String> {
         stage("Verbinde mit Drucker-WLAN … (bitte ggf. «Verbinden» bestätigen)")
         val result = printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
+            timings.mark("WLAN-Wechsel (bis verbunden, inkl. «Verbinden»-Abfrage)")
+            timings.note(printerNetwork.describe(network))
             stage("Foto wird gedruckt …")
             val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
                 .connectTimeout(5, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
             // Eigene Instanz: ohne mDNS, feste Adresse des WCMPlus im Drucker-WLAN.
             IppPrinter(getApplication(), useMdns = false, http = client)
-                .printJpeg(config, img.bytes, img.width, img.height, copies).getOrThrow()
+                .printJpeg(config, img.bytes, img.width, img.height, copies, timings).getOrThrow()
         }
+        timings.mark(if (result.isSuccess) "Netz freigeben" else "WLAN-Wechsel oder Druck fehlgeschlagen")
         stage("Zurück ins Internet-WLAN …")
         kotlinx.coroutines.delay(2500)
+        timings.mark("Feste Pause «Zurück ins Internet-WLAN» (2,5 s)")
+        if (config.printMeasureJob) {
+            val back = printerNetwork.awaitInternet(20_000)
+            timings.note("Internet nach der festen Pause: " + (back?.let { if (it == 0L) "schon wieder da" else "noch ${PrintTimings.sec(it)} s gewartet" } ?: "nach 20 s nicht wieder da"))
+            timings.mark("Messung: Warten auf Internet")
+        }
         return result
     }
 
@@ -490,10 +502,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun enqueuePrint(id: String, copies: Int) {
         val n = copies.coerceIn(1, MAX_COPIES)
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet") } }
+            val timings = PrintTimings() // laeuft ab dem Tippen
+            withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet", printTimings = "") } }
             refreshHistory()
             if (_state.value.historyId == id) _state.update { it.copy(print = PrintState.Printing("Druckauftrag wartet …")) }
-            printLock.withLock { runPrintJob(id, n) }
+            timings.mark("Auftrag speichern")
+            printLock.withLock {
+                timings.mark("Warten auf frühere Aufträge")
+                runPrintJob(id, n, timings)
+            }
         }
     }
 
@@ -502,13 +519,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * einem Abzug (nicht noch einmal die ganze Menge). Das Ergebnis steht im Verlauf; der Ergebnis-Bildschirm zeigt es nur,
      * solange dieses Foto noch angezeigt wird.
      */
-    private suspend fun runPrintJob(id: String, copies: Int) {
+    private suspend fun runPrintJob(id: String, copies: Int, timings: PrintTimings) {
         val config = _state.value.config
         fun ui(change: (UiState) -> UiState) { if (_state.value.historyId == id) _state.update(change) }
         fun stage(text: String) = ui { it.copy(print = PrintState.Printing(text)) }
-        suspend fun finish(ok: Boolean, detail: String, sent: Int = 0) {
+        suspend fun finish(ok: Boolean, detail: String, sent: Int = 0, measured: Boolean = false) {
+            val timingText = if (measured) timings.summary().also { timings.logSummary() } else ""
             withContext(Dispatchers.IO) {
-                history.update(id) { it.copy(printStatus = if (ok) "done" else "failed", printDetail = detail, printedAt = System.currentTimeMillis()) }
+                history.update(id) { it.copy(printStatus = if (ok) "done" else "failed", printDetail = detail, printedAt = System.currentTimeMillis(), printTimings = timingText) }
             }
             ui {
                 val printed = it.printedCopies + sent
@@ -525,14 +543,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (jpeg == null) { finish(false, "Das Foto ist nicht mehr gespeichert."); return }
         withContext(Dispatchers.IO) { history.update(id) { it.copy(printStatus = "printing", printDetail = "Druck läuft") } }
         refreshHistory()
+        timings.mark("Foto lesen und Status setzen")
         stage("Foto wird gedruckt …")
 
         val useWifi = printerWifiActive(config)
         if (useWifi) {
             // Upload braucht Internet: erst fertig werden lassen, bevor das WLAN gewechselt wird.
             kotlinx.coroutines.withTimeoutOrNull(30_000) { _state.first { it.upload !is UploadState.Uploading } }
+            timings.mark("Warten auf Upload (vor dem WLAN-Wechsel)")
         }
         val img = withContext(Dispatchers.Default) { encodeJpegForPrint(jpeg, config.printRotation) }
+        timings.mark("Bild vorbereiten (drehen, kodieren)")
 
         val attempts = 1 + PRINT_RETRIES
         var result: Result<String> = Result.failure(IllegalStateException("kein Versuch"))
@@ -544,21 +565,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (attempt > 1) {
                 stage("Neuer Versuch $attempt von $attempts … (1 Abzug)")
                 kotlinx.coroutines.delay(PRINT_RETRY_PAUSE_MS)
+                timings.mark("Pause vor Versuch $attempt")
             }
-            result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage)
-            else printer.printJpeg(config, img.bytes, img.width, img.height, n)
+            result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage, timings)
+            else printer.printJpeg(config, img.bytes, img.width, img.height, n, timings)
             if (result.isSuccess) { sent = n; break }
             Log.w(TAG, "Druck Versuch $attempt von $attempts fehlgeschlagen: ${result.exceptionOrNull()?.message}")
         }
         result.fold(
             onSuccess = { text ->
-                finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent)
+                finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent, measured = true)
             },
             onFailure = { e ->
-                finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempts Versuchen)")
+                finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempts Versuchen)", measured = true)
             },
         )
         if (useWifi) refreshQueue()
+    }
+
+    /**
+     * Messung ohne Papier (Traktandum 40): WLAN-Wechsel, Druckersuche und Antwortzeit des Druckers (Get-Printer-Attributes),
+     * dazu Signal im Drucker-WLAN und Rueckkehr ins Internet. Es wird nichts gedruckt. Laeuft nicht gleichzeitig mit einem Druck.
+     */
+    fun testPrintSpeed() {
+        val config = _state.value.config
+        _state.update { it.copy(printSpeedTest = "Messung läuft … (es wird nichts gedruckt)") }
+        viewModelScope.launch {
+            val t = PrintTimings()
+            val text = printLock.withLock {
+                t.mark("Warten auf laufenden Druck")
+                suspend fun measure(p: IppPrinter) {
+                    val all = p.discoverAll(config, t).also { t.mark("Suche Drucker") }.getOrThrow()
+                    val used = p.pick(all, config)
+                    val rtt = p.roundTrips(used, 5)
+                    t.mark("5 Abfragen an den Drucker")
+                    t.note("Antwortzeit Get-Printer-Attributes in ms: " + rtt.joinToString(", ") { if (it < 0) "Fehler" else "$it" })
+                    val state = used.info.attrs["printer-state"]?.firstOrNull()
+                    t.note("Drucker «${used.queueName}»: " + (when (state) { "3" -> "bereit"; "4" -> "druckt"; "5" -> "gestoppt"; else -> "Zustand ${state ?: "?"}" }) +
+                        ", Gründe: " + used.info.attrs["printer-state-reasons"].orEmpty().joinToString(", ").ifBlank { "keine" })
+                }
+                val outcome = runCatching {
+                    if (printerWifiActive(config)) {
+                        printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
+                            t.mark("WLAN-Wechsel (bis verbunden, inkl. «Verbinden»-Abfrage)")
+                            t.note(printerNetwork.describe(network))
+                            val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
+                                .connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+                            measure(IppPrinter(getApplication(), useMdns = false, http = client))
+                        }.getOrThrow()
+                        t.mark("Netz freigeben")
+                        val back = printerNetwork.awaitInternet(30_000)
+                        t.mark("Rückkehr ins Internet-WLAN")
+                        t.note("Internet wieder da " + (back?.let { "nach ${PrintTimings.sec(it)} s (gerechnet ab Freigabe des Drucker-WLANs, ohne feste Pause)" } ?: "nach 30 s nicht"))
+                    } else {
+                        t.note("WLAN-Wechsel ist aus: Messung im aktuellen WLAN")
+                        measure(IppPrinter(getApplication()))
+                    }
+                }
+                t.logSummary()
+                (if (outcome.isFailure) "✗ ${outcome.exceptionOrNull()?.message}\n" else "✓ ") + t.summary()
+            }
+            _state.update { it.copy(printSpeedTest = text) }
+        }
     }
 
     /** «Drucker testen»: Warteschlangen suchen (bei aktivem Drucker-WLAN zuerst dorthin wechseln). */
