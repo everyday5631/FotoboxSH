@@ -100,7 +100,6 @@ class IppPrinter(
             else -> return Result.failure(IllegalStateException("Drucker nimmt weder JPEG noch PDF an (unterstützt: ${formats.joinToString()})"))
         }
         // «media-supported» ist beim WCMPlus «unknown»: das Format steckt in der Warteschlange, nicht im Auftrag.
-        val media = config.printMedia.trim().ifBlank { null }
         val scaling = config.printScaling.takeIf { it == "fit" || it == "fill" }
         val landscape = imgW >= imgH
         val orientation = when (config.printOrientation) {
@@ -111,8 +110,7 @@ class IppPrinter(
         }
         // Vom genauesten zum einfachsten Auftrag; manche Drucker lehnen einzelne Attribute ab.
         val attempts = listOf(
-            Ipp.JobOptions(media, scaling, orientation, copies),
-            Ipp.JobOptions(media, copies = copies),
+            Ipp.JobOptions(scaling = scaling, orientation = orientation, copies = copies),
             Ipp.JobOptions(copies = copies),
         ).distinct()
         var lastError = "unbekannt"

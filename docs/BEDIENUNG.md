@@ -59,8 +59,8 @@ Live-Vorschau (4:3). **Frontkamera** / **Rückkamera**, Schieberegler **Belichtu
 ![Setup Drucker, WLAN und Druckformat](bilder/setup-drucker-2.jpg)
 ![Setup Drucker, Druckformat](bilder/setup-drucker-3.jpg)
 
-1. **WCMPlus-Verbindung:** Statuspunkt (grün = verbunden, rot = nicht erreichbar) mit Adresse; **Erneut prüfen**, **Einstellungen** (Adresse von
-   WCMPlus, Pfad für Verbindungstest, Token optional, Drucker-Adresse IPP – leer = automatisch), **Drucker testen**.
+1. **WCMPlus-Verbindung:** Statuspunkt (grün = verbunden, rot = nicht erreichbar) mit Adresse; **Erneut prüfen**, **Drucker testen** und **Erweiterte Verbindung anzeigen** (Adresse von
+   WCMPlus, Pfad für Verbindungstest, Zugangs-Token, Drucker-Adresse IPP – leer = automatisch suchen; gilt erst nach **Verbindung speichern**).
    Das Ergebnis erscheint darunter: «Gefundene Druckwarteschlangen» (z. B. `QW410-4x4`, `QW410-4x6` mit IPP-Adresse), «Verwendet wird: QW410-4x6», `printer-state`, `printer-state-reasons` und die unterstützten Dokumentformate.
    Im Screenshot steht die WCMPlus-Verbindung auf «Nicht erreichbar» (Portal `192.168.4.1:80`), obwohl die Druckwarteschlangen gefunden wurden: Portal-Prüfung und Druckersuche sind getrennte Abfragen.
 2. **Drucker-WLAN automatisch:** Schalter «Zum Drucken ins Drucker-WLAN wechseln», Name, Passwort und Adresse des Drucker-WLANs,
