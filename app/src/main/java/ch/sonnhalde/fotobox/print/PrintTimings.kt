@@ -6,7 +6,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Stoppuhr fuer einen Druckauftrag (Traktandum 35): Jeder Schritt wird mit [mark] abgeschlossen und bekommt die Zeit seit
+ * Stoppuhr fuer einen Druckauftrag (Traktandum 40): Jeder Schritt wird mit [mark] abgeschlossen und bekommt die Zeit seit
  * der letzten Marke. Zusatzwerte (Dateigroesse, WLAN-Signal, Antwortzeiten, Auftragsstatus des Druckers) kommen mit [note] dazu.
  * Alles geht ins Log (Tag «Fotobox», Praefix «Druckzeit») und, zusammengefasst, in den Foto-Verlauf.
  *

@@ -72,7 +72,7 @@ data class WcmConfig(
     val historyCount: Int = 6,
     /** ... hoechstens so viele Stunden (aelteres wird geloescht). */
     val historyHours: Int = 24,
-    /** Messung (Traktandum 35): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
+    /** Messung (Traktandum 40): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
     val printMeasureJob: Boolean = false,
 ) {
     companion object {

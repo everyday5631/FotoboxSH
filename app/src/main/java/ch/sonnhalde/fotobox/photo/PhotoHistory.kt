@@ -24,7 +24,7 @@ data class HistoryEntry(
     val printedAt: Long = 0L,
     val uploadStatus: String = "pending",
     val uploadUrl: String = "",
-    /** Zeiten der einzelnen Druckschritte des letzten Auftrags (Messung, Traktandum 35); leer = nicht gemessen. */
+    /** Zeiten der einzelnen Druckschritte des letzten Auftrags (Messung, Traktandum 40); leer = nicht gemessen. */
     val printTimings: String = "",
 )
 
