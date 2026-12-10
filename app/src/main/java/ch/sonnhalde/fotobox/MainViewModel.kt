@@ -133,6 +133,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Druckauftraege laufen nacheinander: der WLAN-Wechsel zum Drucker vertraegt keine zwei gleichzeitig. */
     private val printLock = Mutex()
     private var digitalJpeg: ByteArray? = null
+    /** Laufender Upload (Foto, Verlaufs-Nummer): wird beim Wechsel ins Drucker-WLAN abgebrochen und danach neu gestartet. */
+    private class RunningUpload(val job: Job, val id: String?, val jpeg: ByteArray)
+    private var runningUpload: RunningUpload? = null
 
     private val _state = MutableStateFlow(UiState(config = settings.load(), retail = Kiosk.isEnabled(app), queueCount = UploadQueue(app).count()))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -398,7 +401,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return null
         }
         if (_state.value.historyId == id) _state.update { it.copy(upload = UploadState.Uploading) }
-        return viewModelScope.launch {
+        val job = viewModelScope.launch {
             if (afterPrinterWifi) printerNetwork.awaitInternet(10_000)
             var result = uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg)
             if (afterPrinterWifi) {
@@ -411,6 +414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     result = uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg)
                 }
             }
+            ensureActive() // abgebrochen (Druck hat Vorrang): weder Fehler noch Warteschlange, der Upload wird danach neu gestartet
             // Nur der Bildschirm dieses Fotos darf den Zustand aendern: ein spaet fertiger Upload darf dem naechsten Gast keinen fremden QR-Code zeigen.
             result.fold(
                 onSuccess = { url ->
@@ -426,6 +430,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
             )
         }
+        runningUpload = RunningUpload(job, id, jpeg)
+        return job
     }
 
     private fun markUpload(id: String, status: String, url: String) {
@@ -529,10 +535,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         stage("Foto wird gedruckt …")
 
         val useWifi = printerWifiActive(config)
+        var restartUpload: RunningUpload? = null
         if (useWifi) {
-            // Upload braucht Internet: erst fertig werden lassen, bevor das WLAN gewechselt wird.
-            kotlinx.coroutines.withTimeoutOrNull(30_000) { _state.first { it.upload !is UploadState.Uploading } }
-            timings.mark("Warten auf Upload (vor dem WLAN-Wechsel)")
+            // Der Druck hat Vorrang: ein noch laufender Upload (braucht Internet) wird abgebrochen und nach dem Druck neu gestartet,
+            // statt dass der Druck bis zu 25 s darauf wartet.
+            runningUpload?.takeIf { it.job.isActive && it.id == id }?.let {
+                it.job.cancel()
+                restartUpload = it
+                ui { st -> st.copy(upload = UploadState.Idle) }
+            }
+            timings.mark("Laufenden Upload zurückgestellt (statt zu warten)")
         }
         val img = withContext(Dispatchers.Default) { encodeJpegForPrint(jpeg, config.printRotation) }
         timings.mark("Bild vorbereiten (drehen, kodieren)")
@@ -563,6 +575,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
         )
         if (useWifi) refreshQueue()
+        restartUpload?.let { startUpload(it.jpeg, it.id, afterPrinterWifi = true) }
     }
 
     /** Setup-Test: ins Drucker-WLAN wechseln, Warteschlangen suchen, zurueck. */
