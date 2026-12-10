@@ -1,5 +1,7 @@
 package ch.sonnhalde.fotobox.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -27,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,13 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowInsetsControllerCompat
 import ch.sonnhalde.fotobox.AppVersion
 import ch.sonnhalde.fotobox.MAX_COPIES
 import ch.sonnhalde.fotobox.R
@@ -80,44 +86,48 @@ fun SetupScreen(state: UiState, actions: Actions) {
             onSubmit = { pin -> actions.onCheckPin(pin).also { ok -> if (ok) { askExit = false; actions.onExitApp() } } })
     }
     val cfg = state.config
+    LightStatusBar()
 
     Column(Modifier.fillMaxSize().background(Sonn.Cream)) {
-        // Kopfleiste mit Reitern
-        Row(
-            Modifier.fillMaxWidth().background(Sonn.Navy).statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.sonnhalde_logo_zusatz_neg),
-                contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
-                modifier = Modifier.height(34.dp),
-            )
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (t in SetupTab.values()) {
-                    val active = t == tab
-                    Text(
-                        t.label + when {
-                            t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
-                            // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
-                            t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
-                            else -> ""
-                        },
-                        color = if (active) Sonn.Anthrazit else Color(0xFFC8D2DC), fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.Sun else Color.Transparent)
-                            .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+        // Kopfleiste mit Reitern: cremefarben (Grundton der Marke), farbiges Logo, Sonnengelb-Linie darunter
+        Column(Modifier.fillMaxWidth().background(Sonn.Cream)) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.sonnhalde_logo),
+                    contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
+                    modifier = Modifier.height(40.dp),
+                )
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (t in SetupTab.values()) {
+                        val active = t == tab
+                        Text(
+                            t.label + when {
+                                t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
+                                // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
+                                t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
+                                else -> ""
+                            },
+                            color = if (active) Sonn.Anthrazit else Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.Sun else Color.Transparent)
+                                .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
+                // Kennzeichnung: das hier ist die Einrichtung, nicht die Gaesteansicht (Gelb ist auf Hell keine Schriftfarbe: Gold-Deep).
+                Text(
+                    "ENTWICKLERMODUS", color = Sonn.GoldDeep, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, Sonn.GoldDeep, MaterialShape).padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                // Ausschalten-Symbol: App beenden (nach PIN)
+                Icon(
+                    painter = painterResource(R.drawable.ic_power), contentDescription = "App beenden", tint = Sonn.Navy,
+                    modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
+                )
             }
-            // Kennzeichnung: das hier ist die Einrichtung, nicht die Gaesteansicht.
-            Text(
-                "ENTWICKLERMODUS", color = Sonn.Sun, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp,
-                modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, Sonn.Sun, MaterialShape).padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            // Ausschalten-Symbol: App beenden (nach PIN)
-            Icon(
-                painter = painterResource(R.drawable.ic_power), contentDescription = "App beenden", tint = Sonn.Cream,
-                modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
-            )
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
         }
 
         Column(
@@ -157,6 +167,29 @@ fun SetupScreen(state: UiState, actions: Actions) {
                 modifier = Modifier.fillMaxWidth().height(64.dp),
             ) { Text("Start", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Sonn.Anthrazit) }
             Text("Aktive Konfiguration: SONNHALDE · ${AppVersion.label}", color = Sonn.Stone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** Statusleiste passend zur hellen Kopfleiste (dunkle Symbole); beim Verlassen des Setups wieder wie vorher. */
+@Suppress("DEPRECATION") // statusBarColor: ab Android 15 wirkungslos (randlos), davor noetig
+@Composable
+private fun LightStatusBar() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val controller = WindowInsetsControllerCompat(window, view)
+            val oldLight = controller.isAppearanceLightStatusBars
+            val oldColor = window.statusBarColor
+            controller.isAppearanceLightStatusBars = true
+            window.statusBarColor = Sonn.Cream.toArgb()
+            onDispose {
+                controller.isAppearanceLightStatusBars = oldLight
+                window.statusBarColor = oldColor
+            }
         }
     }
 }
