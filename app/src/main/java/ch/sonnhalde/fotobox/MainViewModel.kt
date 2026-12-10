@@ -367,10 +367,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         it.copy(screen = Screen.Result, processing = null, historyId = p.entry.id, printedCopies = 0, backgroundNote = backgroundNote, photo = p.print, digital = p.digital, upload = UploadState.Idle, print = PrintState.Idle, copies = 1, qrBitmap = null, savedUri = null, message = null)
                     }
                     refreshHistory()
-                    val upload = startUpload()
-                    // Beim Wechsel ins Drucker-WLAN zuerst hochladen (braucht Internet), dann drucken.
-                    if (_state.value.config.autoPrint) {
-                        viewModelScope.launch { if (printerWifiActive()) upload?.join(); printPhoto() }
+                    if (_state.value.config.autoPrint && printerWifiActive()) {
+                        // Drucker-WLAN: zuerst drucken, dann hochladen (der Upload braucht Internet). Der QR-Code erscheint etwas spaeter,
+                        // dafuer wartet der Druck nicht mehr auf den Upload. Foto und Verlaufs-Nummer werden festgehalten, damit
+                        // der Upload auch dann sicher laeuft (oder in der Warteschlange landet), wenn der Gast schon weitergegangen ist.
+                        val jpeg = p.digitalJpeg
+                        val historyId = p.entry.id
+                        viewModelScope.launch {
+                            printPhoto()?.join()
+                            startUpload(jpeg, historyId, afterPrinterWifi = true)
+                        }
+                    } else {
+                        startUpload()
+                        if (_state.value.config.autoPrint) printPhoto()
                     }
                 },
                 onFailure = { e -> showError("Foto konnte nicht verarbeitet werden: ${e.message}") },
@@ -380,18 +389,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun uploadPhoto() { startUpload() }
 
-    private fun startUpload(): Job? {
-        val jpeg = digitalJpeg ?: return null
-        val id = _state.value.historyId
+    private fun startUpload(jpeg: ByteArray? = digitalJpeg, id: String? = _state.value.historyId, afterPrinterWifi: Boolean = false): Job? {
+        jpeg ?: return null
         val config = _state.value.config
         if (!uploadConfigured(config)) {
-            _state.update { it.copy(upload = UploadState.Failed("Upload ist nicht eingerichtet (Setup → Konfiguration).")) }
+            if (_state.value.historyId == id) _state.update { it.copy(upload = UploadState.Failed("Upload ist nicht eingerichtet (Setup → Konfiguration).")) }
             if (id != null) markUpload(id, "failed", "")
             return null
         }
-        _state.update { it.copy(upload = UploadState.Uploading) }
+        if (_state.value.historyId == id) _state.update { it.copy(upload = UploadState.Uploading) }
         return viewModelScope.launch {
-            val result = uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg)
+            if (afterPrinterWifi) printerNetwork.awaitInternet(10_000)
+            var result = uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg)
+            if (afterPrinterWifi) {
+                // Nach dem Drucker-WLAN ist das Internet vielleicht noch nicht wieder da: bis zu zwei weitere Versuche, bevor es als Fehler gilt.
+                var tries = 1
+                while (result.isFailure && tries < 3) {
+                    tries++
+                    printerNetwork.awaitInternet(10_000)
+                    kotlinx.coroutines.delay(1_000)
+                    result = uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg)
+                }
+            }
             // Nur der Bildschirm dieses Fotos darf den Zustand aendern: ein spaet fertiger Upload darf dem naechsten Gast keinen fremden QR-Code zeigen.
             result.fold(
                 onSuccess = { url ->
@@ -434,26 +453,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         timings.mark(if (result.isSuccess) "Netz freigeben" else "WLAN-Wechsel oder Druck fehlgeschlagen")
         stage("Zurück ins Internet-WLAN …")
-        kotlinx.coroutines.delay(2500)
-        timings.mark("Feste Pause «Zurück ins Internet-WLAN» (2,5 s)")
-        if (config.printMeasureJob) {
-            val back = printerNetwork.awaitInternet(20_000)
-            timings.note("Internet nach der festen Pause: " + (back?.let { if (it == 0L) "schon wieder da" else "noch ${PrintTimings.sec(it)} s gewartet" } ?: "nach 20 s nicht wieder da"))
-            timings.mark("Messung: Warten auf Internet")
-        }
+        // Statt fester Pause von 2,5 s: warten, bis Android wieder Internet meldet (höchstens 8 s; ist es schon da, geht es sofort weiter).
+        val back = printerNetwork.awaitInternet(8_000)
+        timings.note("Internet nach dem Drucken: " + (back?.let { if (it == 0L) "sofort wieder da" else "nach ${PrintTimings.sec(it)} s wieder da" } ?: "nach 8 s noch nicht da"))
+        timings.mark("Warten auf Internet-WLAN (statt fester Pause 2,5 s)")
         return result
     }
 
     /** «DRUCKEN» auf dem Ergebnis-Bildschirm (und Auto-Druck): das aktuelle Foto mit der gewaehlten Zahl Abzuege. */
-    fun printPhoto() {
+    fun printPhoto(): Job? {
         val s = _state.value
-        val id = s.historyId ?: return
-        if (s.print is PrintState.Printing) return // Doppeltippen startet keinen zweiten Auftrag
+        val id = s.historyId ?: return null
+        if (s.print is PrintState.Printing) return null // Doppeltippen startet keinen zweiten Auftrag
         val remaining = MAX_COPIES - s.printedCopies
-        if (remaining <= 0) return // alle erlaubten Abzuege dieses Fotos sind gedruckt
+        if (remaining <= 0) return null // alle erlaubten Abzuege dieses Fotos sind gedruckt
         // Sofort (noch vor dem Speichern) auf «laeuft» stellen, damit auch sehr schnelle Taps nichts Zweites starten.
         _state.update { it.copy(print = PrintState.Printing("Druckauftrag wartet …")) }
-        enqueuePrint(id, minOf(s.copies, remaining))
+        return enqueuePrint(id, minOf(s.copies, remaining))
     }
 
     /** Erneut drucken aus dem Foto-Verlauf (Setup). */
@@ -465,9 +481,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Legt den Auftrag dauerhaft ab (Status «pending» im Verlauf) und fuehrt ihn aus, sobald kein anderer Druck laeuft. */
-    private fun enqueuePrint(id: String, copies: Int) {
+    private fun enqueuePrint(id: String, copies: Int): Job {
         val n = copies.coerceIn(1, MAX_COPIES)
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val timings = PrintTimings() // laeuft ab dem Tippen
             withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet", printTimings = "") } }
             refreshHistory()
