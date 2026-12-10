@@ -459,12 +459,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .printJpeg(config, img.bytes, img.width, img.height, copies, timings).getOrThrow()
         }
         timings.mark(if (result.isSuccess) "Netz freigeben" else "WLAN-Wechsel oder Druck fehlgeschlagen")
+        return result
+    }
+
+    /** Nach dem letzten Druckversuch: warten, bis Android wieder Internet meldet (höchstens 8 s; ist es schon da, geht es sofort weiter). */
+    private suspend fun awaitInternetAfterPrint(stage: (String) -> Unit, timings: PrintTimings) {
         stage("Zurück ins Internet-WLAN …")
-        // Statt fester Pause von 2,5 s: warten, bis Android wieder Internet meldet (höchstens 8 s; ist es schon da, geht es sofort weiter).
         val back = printerNetwork.awaitInternet(8_000)
         timings.note("Internet nach dem Drucken: " + (back?.let { if (it == 0L) "sofort wieder da" else "nach ${PrintTimings.sec(it)} s wieder da" } ?: "nach 8 s noch nicht da"))
         timings.mark("Warten auf Internet-WLAN (statt fester Pause 2,5 s)")
-        return result
     }
 
     /** «DRUCKEN» auf dem Ergebnis-Bildschirm (und Auto-Druck): das aktuelle Foto mit der gewaehlten Zahl Abzuege. */
@@ -560,7 +563,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val n = if (attempt == 1) copies else 1
             if (attempt > 1) {
                 stage("Neuer Versuch $attempt von $attempts … (1 Abzug)")
-                kotlinx.coroutines.delay(PRINT_RETRY_PAUSE_MS)
+                // Drucker-WLAN: sofort neu verbinden (nicht erst ins Internet-WLAN zurueckwarten); sonst kurze Pause.
+                kotlinx.coroutines.delay(if (useWifi) 1_000L else PRINT_RETRY_PAUSE_MS)
                 timings.mark("Pause vor Versuch $attempt")
             }
             result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage, timings)
@@ -569,6 +573,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Log.w(TAG, "Druck Versuch $attempt von $attempts fehlgeschlagen: ${result.exceptionOrNull()?.message}")
             timings.note("Versuch $attempt fehlgeschlagen: ${result.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }}")
         }
+        if (useWifi) awaitInternetAfterPrint(::stage, timings)
         result.fold(
             onSuccess = { text ->
                 finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent, measured = true)
