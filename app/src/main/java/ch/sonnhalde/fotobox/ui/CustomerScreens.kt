@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -154,25 +155,27 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     StepButton("+", enabled = !busy && state.copies < remaining, onClick = { actions.onCopies(state.copies + 1) })
                 }
             }
-            // Gedruckt wird mit dem Haken unten rechts (Traktandum 44); hier nur der Hinweis dazu.
-            if (remaining > 0 && state.print !is PrintState.Done) {
-                Text("Anzahl wählen, dann unten rechts «Drucken» ✓ tippen.", color = Sonn.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
-            if (remaining <= 0) {
-                Text("Es sind höchstens $MAX_COPIES Abzüge pro Foto möglich.", color = Sonn.Stone, fontSize = 14.sp)
-            } else if (state.printedCopies > 0) {
-                Text("Noch $remaining ${if (remaining == 1) "Abzug" else "Abzüge"} möglich.", color = Sonn.Stone, fontSize = 14.sp)
-            }
-            when (val pr = state.print) {
-                PrintState.Idle -> Unit
-                is PrintState.Printing -> Text(pr.stage, color = Sonn.Navy, fontSize = 18.sp, textAlign = TextAlign.Center)
-                is PrintState.Done -> Text("Ihr Foto wird gedruckt. Mit «Fertig» ✓ geht es zurück zum Start.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                is PrintState.Failed -> {
-                    // Technische Meldung nur fuer das Personal (Verlauf, Reiter «Fotos»); Gaeste sehen einen verstaendlichen Satz.
-                    Notice("Das Foto konnte nicht gedruckt werden. Bitte den Haken ✓ nochmals tippen oder das Personal fragen.")
-                    SonnButton("Über Android-Druckdialog drucken", primary = false,
-                        onClick = { state.photo?.let { PhotoPrinter.print(context, it) } })
+            // Feste Hoehe fuer Hinweis- und Statuszeilen: Erscheint nach dem Druecken «Druckauftrag wartet …», verschiebt sich nichts mehr (Rueckmeldung 11.12.).
+            Column(Modifier.fillMaxWidth().height(96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (remaining > 0 && state.print !is PrintState.Done) {
+                    Text("Anzahl wählen, dann unten rechts «Drucken» ✓ tippen.", color = Sonn.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
+                if (remaining <= 0) {
+                    Text("Es sind höchstens $MAX_COPIES Abzüge pro Foto möglich.", color = Sonn.Stone, fontSize = 14.sp)
+                } else if (state.printedCopies > 0) {
+                    Text("Noch $remaining ${if (remaining == 1) "Abzug" else "Abzüge"} möglich.", color = Sonn.Stone, fontSize = 14.sp)
+                }
+                when (val pr = state.print) {
+                    is PrintState.Printing -> Text(pr.stage, color = Sonn.Navy, fontSize = 18.sp, textAlign = TextAlign.Center)
+                    is PrintState.Done -> Text("Ihr Foto wird gedruckt. Mit «Fertig» ✓ geht es zurück zum Start.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    else -> Unit
+                }
+            }
+            (state.print as? PrintState.Failed)?.let {
+                // Technische Meldung nur fuer das Personal (Verlauf, Reiter «Fotos»); Gaeste sehen einen verstaendlichen Satz.
+                Notice("Das Foto konnte nicht gedruckt werden. Bitte den Haken ✓ nochmals tippen oder das Personal fragen.")
+                SonnButton("Über Android-Druckdialog drucken", primary = false,
+                    onClick = { state.photo?.let { PhotoPrinter.print(context, it) } })
             }
         }
     }
@@ -221,12 +224,12 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             val hakenDruckt = remainingCopies > 0 && state.print !is PrintState.Done
             // Beschriftet, weil der Haken zwei Bedeutungen hat: «Drucken» vor dem Druck, danach «Fertig» (UX-Analyse 11.12.).
             Row(
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).height(84.dp)
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).height(84.dp).widthIn(min = 240.dp)
                     .clip(RoundedCornerShape(42.dp)).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
                     .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome)
                     .padding(horizontal = 32.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             ) {
                 Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Sun, fontSize = 44.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -234,12 +237,17 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     color = if (druckLaeuft) Sonn.Stone else Sonn.Cream, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
             }
-            // Haus unten links, am anderen Ende des Randes: zurueck zum Start ohne Druck.
-            Box(
-                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(28.dp).size(64.dp)
-                    .clip(CircleShape).border(2.dp, Sonn.Navy, CircleShape).background(Sonn.Cream).clickable(onClick = actions.onHome),
-                contentAlignment = Alignment.Center,
-            ) { HouseIcon(Sonn.Navy, Modifier.size(34.dp)) }
+            // Haus unten links als Pille, gleich gross wie der Haken: zurueck zum Start ohne Druck.
+            Row(
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(28.dp).height(84.dp).widthIn(min = 240.dp)
+                    .clip(RoundedCornerShape(42.dp)).border(2.dp, Sonn.Navy, RoundedCornerShape(42.dp)).background(Sonn.Cream)
+                    .clickable(onClick = actions.onHome).padding(horizontal = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            ) {
+                HouseIcon(Sonn.Navy, Modifier.size(40.dp))
+                Text("Zum Start", color = Sonn.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

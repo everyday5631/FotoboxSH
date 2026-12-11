@@ -54,7 +54,7 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 | V2 | **Umgesetzt 11.12. (ungetestet):** Auf dem Ergebnis in den letzten 15 s vor dem Zeitlimit ein Hinweis «Bildschirm schliesst gleich – QR-Code jetzt scannen» mit Tipp zum Verlängern. | Gäste lesen langsam; heute verschwindet der QR-Code ohne Vorwarnung. |
 | V3 | **Umgesetzt 11.12. (ungetestet):** Statt der grauen Zeile «QR-Code wird erstellt …» eine kleine Ladeanzeige an der Stelle des QR-Codes (gleiche Grösse, 150 dp), damit das Layout nicht springt. | Zeigt Fortschritt, vermeidet Sprung beim Erscheinen. |
 | V4 | Start-Knopf auf dem Startbild in Sonnengelb statt weiss, sobald das Startbild ein dunkles Foto ist; auf der goldenen Animation bleibt er weiss. | Einheitlichkeit mit dem Rest, aber auf der gelben Animation würde er verschwinden. Eigener Entscheid der Nutzerperson. |
-| V5 | Haus-Symbol streichen, wenn «Fertig» im Test verstanden wird. | Weniger Knöpfe, ein Weg zurück. |
+| V5 | **Entschieden 11.12. (Müller Urs): Haus bleibt**, wird zur Pille «Zum Start», gleich gross wie der Haken (gebaut, ungetestet). Ursprünglich: Haus-Symbol streichen, wenn «Fertig» im Test verstanden wird. | Weniger Knöpfe, ein Weg zurück. |
 | V6 | Setup-Schriften um eine Stufe vergrössern (Hilfetexte 13 sp statt 11–12 sp, Reiter 16 sp). | Lesbarkeit; bräuchte Platz in der Reiterleiste (Scrollen schon vorhanden). |
 | V7 | Der Erfolgshinweis von Einzel-Export, Hochladen usw. (obere gelbe Meldung) könnte wie beim ZIP nach 15 s verschwinden. | Gleiches Verhalten überall; betrifft viele Stellen, deshalb getrennt. |
 
@@ -67,3 +67,9 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 5. Internet trennen, Foto machen: Gast sieht den einfachen Satz zum Download-Link, «Nochmals versuchen» funktioniert.
 6. Reiter «Fotos»: ZIP-Export (Paket 2): Dialog erscheint und das Ergebnis ist verständlich (nur zur Gegenprobe).
 7. Reiter «Drucker», Drucker aus: «Drucker testen»: erste Zeile klar, «Details anzeigen» öffnet die Liste.
+
+## 6. Nachtrag 11.12. (Rückmeldung nach Test auf Build 0.1.293)
+
+- Die Umsetzung (Teil 3) und V2/V3 wurden von Müller Urs gut befunden; V1 (Pille) bleibt.
+- **Befund aus dem Video 11:21:** Nach «Drucken» erschien die Zeile «Druckauftrag wartet …», verschob die Druck-Spalte und verkleinerte das Bild («stört das gesamte Verhältnis»). Behoben: Hinweis- und Statuszeilen haben eine feste Höhe (96 dp), nichts springt mehr. Beide Pillen haben eine Mindestbreite, damit «Drucken», «Bitte warten» und «Fertig» die Breite nicht ändern. Ungetestet.
+- Das Haus ist eine Pille «Zum Start» in der Grösse des Haken-Knopfs (V5).
