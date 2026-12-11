@@ -180,6 +180,8 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
         }
     }
 
+    // Statusleiste hell wie im Setup, passend zum cremefarbenen Kopf.
+    LightStatusBar()
     Column(Modifier.fillMaxSize().background(Sonn.Cream)) {
         SonnhaldeBanner(title = "Ihr Foto", onLongPress = onAdmin)
         state.backgroundNote?.let { note -> if (!noteClosed) Notice(note, onDismiss = { noteClosed = true }) }
@@ -225,16 +227,16 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             // Beschriftet, weil der Haken zwei Bedeutungen hat: «Drucken» vor dem Druck, danach «Fertig» (UX-Analyse 11.12.).
             Row(
                 Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).height(84.dp).widthIn(min = 240.dp)
-                    .clip(RoundedCornerShape(42.dp)).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
+                    .clip(RoundedCornerShape(42.dp)).background(if (druckLaeuft) Sonn.Line else Sonn.Sun)
                     .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome)
                     .padding(horizontal = 32.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             ) {
-                Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Sun, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Anthrazit, fontSize = 44.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (druckLaeuft) "Bitte warten" else if (hakenDruckt) "Drucken" else "Fertig",
-                    color = if (druckLaeuft) Sonn.Stone else Sonn.Cream, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    color = if (druckLaeuft) Sonn.Stone else Sonn.Anthrazit, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
             }
             // Haus unten links als Pille, gleich gross wie der Haken: zurueck zum Start ohne Druck.

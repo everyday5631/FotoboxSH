@@ -28,16 +28,16 @@ import ch.sonnhalde.fotobox.R
  */
 @Composable
 fun SonnhaldeBanner(title: String, onLongPress: () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().background(Sonn.Navy).pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }) {
+    Box(Modifier.fillMaxWidth().background(Sonn.Cream).pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }) {
         Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 22.dp)) {
             Image(
-                painter = painterResource(R.drawable.sonnhalde_logo_zusatz_neg),
+                painter = painterResource(R.drawable.sonnhalde_logo),
                 contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
                 modifier = Modifier.height(56.dp),
             )
             Text(
                 text = title,
-                color = Sonn.Cream,
+                color = Sonn.Navy,
                 fontFamily = Sonn.Font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
@@ -45,7 +45,7 @@ fun SonnhaldeBanner(title: String, onLongPress: () -> Unit = {}) {
             )
         }
         Box(
-            Modifier.align(Alignment.BottomStart).padding(start = 24.dp).width(72.dp).height(3.dp).background(Sonn.Sun)
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Sonn.Sun)
         )
     }
 }

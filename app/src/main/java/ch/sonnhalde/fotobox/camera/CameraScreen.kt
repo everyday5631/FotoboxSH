@@ -288,20 +288,20 @@ fun CameraScreen(
         // Nach dem Ausloesen: klare Rueckmeldung, solange das Foto verarbeitet wird (Freistellung und Banner dauern einige Sekunden).
         if (shot || processingText != null) {
             Box(
-                Modifier.fillMaxSize().background(Color(0xE61E2D3D))
+                Modifier.fillMaxSize().background(Color(0xF2FDF9F6))
                     // Taps waehrend der Verarbeitung ignorieren.
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                     CircularProgressIndicator(color = Sonn.Sun, strokeWidth = 6.dp, modifier = Modifier.size(88.dp))
-                    Text("Foto aufgenommen!", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp))
+                    Text("Foto aufgenommen!", color = Sonn.Navy, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp))
                     Text(
-                        processingText ?: "Einen Moment bitte …", color = Sonn.Sun, fontSize = 24.sp,
+                        processingText ?: "Einen Moment bitte …", color = Sonn.Navy, fontSize = 24.sp,
                         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
                     )
                     Text(
-                        "Sie können sich jetzt wieder bewegen.", color = Color(0xCCFFFFFF), fontSize = 20.sp,
+                        "Sie können sich jetzt wieder bewegen.", color = Sonn.Stone, fontSize = 20.sp,
                         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp),
                     )
                 }
