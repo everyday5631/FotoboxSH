@@ -318,23 +318,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val background = backgrounds.load(backgroundId)
         if (background == null) {
             Log.w(TAG, "Hintergrund $backgroundId nicht lesbar")
-            backgroundNote = "Hintergrund konnte nicht geladen werden, es gilt das Originalfoto."
+            if (diagnostics) backgroundNote = "Hintergrund konnte nicht geladen werden, es gilt das Originalfoto."
             return photo
         }
         return runCatching { BackgroundRemover.replace(getApplication<Application>(), photo, background, useHairModel) }.fold(
             onSuccess = { r ->
                 Log.i(TAG, "Hintergrund ersetzt, Personenanteil %.3f".format(r.personShare))
                 // Fast nichts oder fast alles als Person erkannt: fuer die Fehlersuche sichtbar machen.
+                // Gaeste sehen diese Hinweise nur bei eingeschalteter Diagnose; sonst nur Log (Traktandum 24).
                 backgroundNote = when {
-                    r.personShare < 0.01f -> "Keine Person erkannt: das Foto zeigt nur den Hintergrund."
-                    r.personShare > 0.97f -> "Der Hintergrund wurde nicht erkannt (ganzes Bild als Person): das Foto bleibt fast unverändert."
+                    r.personShare < 0.01f -> "Keine Person erkannt: das Foto zeigt nur den Hintergrund.".takeIf { diagnostics }
+                    r.personShare > 0.97f -> "Der Hintergrund wurde nicht erkannt (ganzes Bild als Person): das Foto bleibt fast unverändert.".takeIf { diagnostics }
                     else -> if (diagnostics) "Hintergrund «$label»: ${(r.personShare * 100).toInt()} % des Bildes als Person erkannt, Freistellung ${"%.1f".format(r.millis / 1000f)} s." else null
                 }
                 r.image
             },
             onFailure = { e ->
                 Log.e(TAG, "Hintergrund ersetzen fehlgeschlagen", e)
-                backgroundNote = "Hintergrund konnte nicht ersetzt werden (${e.javaClass.simpleName}: ${e.message}), es gilt das Originalfoto."
+                if (diagnostics) backgroundNote = "Hintergrund konnte nicht ersetzt werden (${e.javaClass.simpleName}: ${e.message}), es gilt das Originalfoto."
                 photo
             },
         )
@@ -350,7 +351,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkPin(pin: String) = pin == Kiosk.pin(getApplication())
 
-    fun setCopies(n: Int) = _state.update { it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies))) }
+    /** Neue Anzahl waehlen; nach einem Druck macht das den Haken wieder zum Druck-Knopf (Traktandum 44). */
+    fun setCopies(n: Int) = _state.update {
+        it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies)), print = if (it.print is PrintState.Done) PrintState.Idle else it.print)
+    }
+
+    /** Gelben Hinweis wegklicken (Traktandum 46). */
+    fun dismissMessage() = _state.update { it.copy(message = null) }
 
     fun backToHome() {
         // Upload fehlgeschlagen und Kunde geht weiter: Foto in die Warteschlange, nichts geht verloren.
@@ -378,7 +385,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val captured = decodeUpright(file)
                     val config = _state.value.config
-                    val backgroundId = if (config.backgroundGuestChoice) _state.value.guestBackgroundId ?: config.backgroundId else config.backgroundId
+                    val chosenId = if (config.backgroundGuestChoice) _state.value.guestBackgroundId ?: config.backgroundId else config.backgroundId
+                    // Ein ausgeblendetes mitgeliefertes Bild gilt nicht mehr (Traktandum 25): dann Original.
+                    val backgroundId = if (!config.showBuiltInBackgrounds && chosenId.startsWith("asset:")) "" else chosenId
                     if (backgroundId.isNotBlank()) _state.update { it.copy(processing = "Sie werden freigestellt und vor Ihren Hintergrund gesetzt …") }
                     val upright = applyBackground(captured, backgroundId, config.backgroundDiagnostics, config.backgroundHairModel)
                     _state.update { it.copy(processing = "Ihr Foto wird fertiggestellt …") }

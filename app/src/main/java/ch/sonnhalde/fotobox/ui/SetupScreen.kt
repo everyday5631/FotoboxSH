@@ -401,6 +401,7 @@ private fun FlowTab(state: UiState, actions: Actions) {
                 SonnButton("$sec s", primary = cfg.timerSeconds == sec, onClick = { actions.onConfigQuiet(cfg.copy(timerSeconds = sec)) })
             }
         }
+        SettingSwitch("Töne (Countdown, Auslösen, Foto fertig)", cfg.soundsEnabled) { actions.onConfigQuiet(cfg.copy(soundsEnabled = it)) }
         SettingSwitch("Foto automatisch drucken (1 Abzug)", cfg.autoPrint) { actions.onConfigQuiet(cfg.copy(autoPrint = it)) }
 
         var timeout by remember(cfg.resultTimeoutSeconds) { mutableFloatStateOf(cfg.resultTimeoutSeconds.toFloat()) }
@@ -484,7 +485,7 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
     val context = LocalContext.current
     val cfg = state.config
     val library = remember { BackgroundLibrary(context) }
-    val items = remember(state.backgroundsVersion) { library.all() }
+    val items = remember(state.backgroundsVersion, cfg.showBuiltInBackgrounds) { library.all(cfg.showBuiltInBackgrounds) }
     val selected = cfg.backgroundId.takeIf { id -> items.any { it.id == id } }.orEmpty()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(actions.onAddBackground) }
 
@@ -516,6 +517,8 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
             val custom = items.firstOrNull { it.id == selected && !it.builtIn }
             if (custom != null) SonnButton("Ausgewähltes Bild löschen", primary = false, onClick = { actions.onDeleteBackground(custom.id) })
         }
+        SettingSwitch("Mitgelieferte Hintergründe anbieten", cfg.showBuiltInBackgrounds) { actions.onConfigQuiet(cfg.copy(showBuiltInBackgrounds = it)) }
+        Text("Aus: nur «Kein Hintergrund» und eigene Bilder (Setup und Gäste-Auswahl).", color = Sonn.Stone, fontSize = 12.sp)
         SettingSwitch("Gäste wählen den Hintergrund beim Fotografieren", cfg.backgroundGuestChoice) { actions.onConfigQuiet(cfg.copy(backgroundGuestChoice = it)) }
         Text(
             if (cfg.backgroundGuestChoice) "Das Bild oben ist die Vorauswahl; Gäste können auf dem Kamera-Bildschirm ein anderes antippen."
@@ -538,8 +541,8 @@ private fun ProcessingSection(state: UiState, actions: Actions) {
             else "Aus: nur die Personen-Erkennung, schneller, Haare können weniger genau sein.",
             color = Sonn.Stone, fontSize = 12.sp,
         )
-        SettingSwitch("Diagnose-Zeile zum Hintergrund auf dem Ergebnis (für Tests)", cfg.backgroundDiagnostics) { actions.onConfigQuiet(cfg.copy(backgroundDiagnostics = it)) }
-        Text("Zeigt nach jedem Foto, welcher Hintergrund galt, wie viel des Bildes als Person erkannt wurde und wie lange die Freistellung gedauert hat. Im Einsatz ausschalten.", color = Sonn.Stone, fontSize = 12.sp)
+        SettingSwitch("Diagnose-Hinweise zum Hintergrund auf dem Ergebnis (für Tests)", cfg.backgroundDiagnostics) { actions.onConfigQuiet(cfg.copy(backgroundDiagnostics = it)) }
+        Text("Zeigt nach jedem Foto, welcher Hintergrund galt, wie viel des Bildes als Person erkannt wurde und wie lange die Freistellung gedauert hat; auch die Warnungen «Keine Person erkannt» und «Hintergrund nicht erkannt». Standard: aus, Gäste sehen nichts davon.", color = Sonn.Stone, fontSize = 12.sp)
     }
 }
 

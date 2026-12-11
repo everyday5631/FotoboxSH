@@ -51,7 +51,7 @@ import java.io.File
  * grosse Ueberschrift und weisser Knopf «jetzt starten». Langer Druck auf das Logo oeffnet die PIN-Abfrage.
  */
 @Composable
-fun WelcomeScreen(state: UiState, bgFile: File, onStart: () -> Unit, onAdmin: () -> Unit) {
+fun WelcomeScreen(state: UiState, bgFile: File, onStart: () -> Unit, onAdmin: () -> Unit, onDismissMessage: () -> Unit) {
     val context = LocalContext.current
     val background: ImageBitmap? by produceState<ImageBitmap?>(null, state.bgVersion) {
         value = withContext(Dispatchers.IO) {
@@ -119,6 +119,6 @@ fun WelcomeScreen(state: UiState, bgFile: File, onStart: () -> Unit, onAdmin: ()
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
         )
 
-        state.message?.let { Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(24.dp).width(360.dp)) { Notice(it) } }
+        state.message?.let { Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(24.dp).width(360.dp)) { Notice(it, onDismiss = onDismissMessage) } }
     }
 }

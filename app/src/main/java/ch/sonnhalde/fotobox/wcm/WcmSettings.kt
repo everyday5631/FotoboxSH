@@ -33,7 +33,11 @@ data class WcmConfig(
     /** Gaeste waehlen den Hintergrund selbst beim Fotografieren (sonst gilt immer [backgroundId]). */
     val backgroundGuestChoice: Boolean = true,
     /** Diagnose-Zeile zum Foto-Hintergrund auf dem Ergebnis-Bildschirm (fuer Tests; im Einsatz ausschalten). */
-    val backgroundDiagnostics: Boolean = true,
+    val backgroundDiagnostics: Boolean = false,
+    /** Die drei mitgelieferten Hintergruende anbieten (aus = nur eigene Bilder; Original bleibt immer waehlbar). */
+    val showBuiltInBackgrounds: Boolean = true,
+    /** Toene fuer Countdown, Ausloesen und fertiges Foto. */
+    val soundsEnabled: Boolean = true,
     /** Haarmodell bei der Freistellung verwenden (genauere Haare, etwas mehr Rechenzeit); aus = nur Personen-Erkennung. */
     val backgroundHairModel: Boolean = true,
     /** Countdown vor der Aufnahme in Sekunden. */
@@ -100,7 +104,10 @@ class WcmSettings(context: Context) {
         bannerDigital = prefs.getBoolean("bannerDigital", true),
         backgroundId = prefs.getString("backgroundId", "").orEmpty(),
         backgroundGuestChoice = prefs.getBoolean("backgroundGuestChoice", true),
-        backgroundDiagnostics = prefs.getBoolean("backgroundDiagnostics", true),
+        // Neuer Schluessel seit 11.12.: Standard ist jetzt «aus»; ein frueher gespeicherter Wert gilt nicht mehr.
+        backgroundDiagnostics = prefs.getBoolean("backgroundDiagnosticsV2", false),
+        showBuiltInBackgrounds = prefs.getBoolean("showBuiltInBackgrounds", true),
+        soundsEnabled = prefs.getBoolean("soundsEnabled", true),
         backgroundHairModel = prefs.getBoolean("backgroundHairModel", true),
         timerSeconds = prefs.getInt("timerSeconds", 3),
         exposureIndex = prefs.getInt("exposureIndex", 0),
@@ -144,7 +151,9 @@ class WcmSettings(context: Context) {
             .putBoolean("bannerDigital", config.bannerDigital)
             .putString("backgroundId", config.backgroundId)
             .putBoolean("backgroundGuestChoice", config.backgroundGuestChoice)
-            .putBoolean("backgroundDiagnostics", config.backgroundDiagnostics)
+            .putBoolean("backgroundDiagnosticsV2", config.backgroundDiagnostics)
+            .putBoolean("showBuiltInBackgrounds", config.showBuiltInBackgrounds)
+            .putBoolean("soundsEnabled", config.soundsEnabled)
             .putBoolean("backgroundHairModel", config.backgroundHairModel)
             .putInt("timerSeconds", config.timerSeconds)
             .putInt("exposureIndex", config.exposureIndex)

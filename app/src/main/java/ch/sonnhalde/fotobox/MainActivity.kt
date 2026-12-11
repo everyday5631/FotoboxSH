@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
                         onCameraError = vm::showError,
                         onRetryUpload = vm::uploadPhoto,
                         onHome = vm::backToHome,
+                        onDismissMessage = vm::dismissMessage,
                         onPrint = vm::printPhoto,
                         onCopies = vm::setCopies,
                         onTestPrinter = vm::testPrinter,

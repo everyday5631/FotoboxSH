@@ -41,6 +41,11 @@ import ch.sonnhalde.fotobox.R
 import ch.sonnhalde.fotobox.UiState
 import ch.sonnhalde.fotobox.UploadState
 import ch.sonnhalde.fotobox.print.PhotoPrinter
+import ch.sonnhalde.fotobox.sound.Sounds
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 
 /**
@@ -81,6 +86,11 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
         delay(if (printing) maxOf(timeoutMs, PRINT_PAUSE_CAP_MS) else timeoutMs)
         actions.onHome()
     }
+    // Gelber Hinweis wegklicken (Traktandum 46): bis zum naechsten Foto weg.
+    var noteClosed by remember(state.photo) { mutableStateOf(false) }
+    // Tonrueckmeldung: Foto fertig (Erfolg) beim Anzeigen, Fehlerton bei Druckfehler.
+    LaunchedEffect(state.photo) { if (state.config.soundsEnabled) Sounds.play(context, Sounds.Kind.Done) }
+    LaunchedEffect(state.print) { if (state.config.soundsEnabled && state.print is PrintState.Failed) Sounds.play(context, Sounds.Kind.Error) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     // Bild eines Blocks: im Querformat (fit) bekommt es nur den Platz, der neben QR-Code bzw. Druckknopf bleibt,
@@ -128,7 +138,10 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     SonnButton("+", primary = false, enabled = !busy && state.copies < remaining, onClick = { actions.onCopies(state.copies + 1) })
                 }
             }
-            SonnButton("DRUCKEN", primary = true, enabled = !busy && remaining > 0, onClick = actions.onPrint)
+            // Gedruckt wird mit dem Haken unten rechts (Traktandum 44); hier nur der Hinweis dazu.
+            if (remaining > 0 && state.print !is PrintState.Done) {
+                Text("Anzahl wählen, dann den Haken ✓ drücken: es wird gedruckt.", color = Sonn.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
             if (remaining <= 0) {
                 Text("Es sind höchstens $MAX_COPIES Abzüge pro Foto möglich.", color = Sonn.Stone, fontSize = 14.sp)
             } else if (state.printedCopies > 0) {
@@ -137,9 +150,9 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             when (val pr = state.print) {
                 PrintState.Idle -> Unit
                 is PrintState.Printing -> Text(pr.stage, color = Sonn.Stone, fontSize = 16.sp)
-                is PrintState.Done -> Text("Ihr Foto wird gedruckt.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                is PrintState.Done -> Text("Ihr Foto wird gedruckt. Haken ✓ = fertig.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 is PrintState.Failed -> {
-                    Notice("Drucken nicht möglich. ${pr.reason}")
+                    Notice("Drucken nicht möglich. ${pr.reason} Mit dem Haken ✓ nochmals versuchen.")
                     SonnButton("Über Android-Druckdialog drucken", primary = false,
                         onClick = { state.photo?.let { PhotoPrinter.print(context, it) } })
                 }
@@ -149,7 +162,7 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Sonn.Cream)) {
         SonnhaldeBanner(title = "Ihr Foto", onLongPress = onAdmin)
-        state.backgroundNote?.let { Notice(it) }
+        state.backgroundNote?.let { note -> if (!noteClosed) Notice(note, onDismiss = { noteClosed = true }) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (landscape) {
                 // Querformat (Tablet): alles auf einem Bildschirm, ohne Scrollen. Der Haken unten rechts ueberdeckt nur den freien Rand.
@@ -169,12 +182,37 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     printBlock(Modifier.fillMaxWidth())
                 }
             }
-            // Grosser Haken unten rechts: fertig, zurueck zum Start.
+            // Haken unten rechts (Traktandum 44): druckt die gewaehlte Anzahl. Nach dem Druck bedeutet er «fertig» (zurueck zum Start);
+            // aendert man danach die Anzahl, druckt er wieder. Waehrend des Druckens ist er gesperrt (kein Doppeldruck).
+            val remainingCopies = MAX_COPIES - state.printedCopies
+            val druckLaeuft = state.print is PrintState.Printing
+            val hakenDruckt = remainingCopies > 0 && state.print !is PrintState.Done
             Box(
                 Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).size(84.dp)
-                    .clip(CircleShape).background(Sonn.Navy).clickable(onClick = actions.onHome),
+                    .clip(CircleShape).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
+                    .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome),
                 contentAlignment = Alignment.Center,
-            ) { Text("✓", color = Sonn.LogoGold, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.LogoGold, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            // Haus unten links, am anderen Ende des Randes: zurueck zum Start ohne Druck.
+            Box(
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(28.dp).size(64.dp)
+                    .clip(CircleShape).border(2.dp, Sonn.Navy, CircleShape).background(Sonn.Cream).clickable(onClick = actions.onHome),
+                contentAlignment = Alignment.Center,
+            ) { HouseIcon(Sonn.Navy, Modifier.size(34.dp)) }
         }
+    }
+}
+
+/** Einfaches Haus-Symbol (Dach und Koerper), ohne Schriftzeichen, damit es auf jedem Geraet gleich aussieht. */
+@Composable
+private fun HouseIcon(color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val roof = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w / 2, 0f); lineTo(w, h * 0.48f); lineTo(0f, h * 0.48f); close()
+        }
+        drawPath(roof, color)
+        drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(w * 0.14f, h * 0.48f), size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.52f))
+        drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.42f, h * 0.66f), size = androidx.compose.ui.geometry.Size(w * 0.16f, h * 0.34f))
     }
 }

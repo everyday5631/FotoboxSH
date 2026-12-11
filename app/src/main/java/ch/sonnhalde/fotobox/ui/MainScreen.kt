@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -83,6 +84,7 @@ class Actions(
     val onCameraError: (String) -> Unit,
     val onRetryUpload: () -> Unit,
     val onHome: () -> Unit,
+    val onDismissMessage: () -> Unit,
     val onPrint: () -> Unit,
     val onCopies: (Int) -> Unit,
     val onTestPrinter: () -> Unit,
@@ -118,7 +120,7 @@ fun MainScreen(state: UiState, actions: Actions) {
         Screen.Overview, Screen.Settings -> SetupScreen(state, actions)
         Screen.Welcome -> {
             val context = LocalContext.current
-            WelcomeScreen(state, File(context.filesDir, "start_bg.jpg"), onStart = actions.onStartCapture, onAdmin = { askPin = true })
+            WelcomeScreen(state, File(context.filesDir, "start_bg.jpg"), onStart = actions.onStartCapture, onAdmin = { askPin = true }, onDismissMessage = actions.onDismissMessage)
         }
         // Retail-Modus: langer Druck auf den Banner + PIN fuehrt zurueck ins Setup.
         Screen.Start -> CameraScreen(
@@ -127,6 +129,9 @@ fun MainScreen(state: UiState, actions: Actions) {
             exposureIndex = state.config.exposureIndex,
             zoomRatio = state.config.zoomRatio,
             message = state.message,
+            onDismissMessage = actions.onDismissMessage,
+            soundsEnabled = state.config.soundsEnabled,
+            showBuiltInBackgrounds = state.config.showBuiltInBackgrounds,
             processingText = state.processing,
             showBackgroundPicker = state.config.backgroundGuestChoice,
             selectedBackground = state.guestBackgroundId ?: state.config.backgroundId,
@@ -267,14 +272,20 @@ internal fun QrSection(state: UiState, onInput: (String) -> Unit, onGenerate: ()
                 }
             }
         }
-        state.message?.let { Notice(it) }
+        state.message?.let { Notice(it, onDismiss = actions.onDismissMessage) }
     }
 }
 
 @Composable
-internal fun Notice(text: String) {
-    Box(Modifier.fillMaxWidth().background(Sonn.WarnBg).padding(12.dp)) {
-        Text(text, color = Sonn.Warn, fontSize = 14.sp)
+internal fun Notice(text: String, onDismiss: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(Sonn.WarnBg).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = Sonn.Warn, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        // Schliessen-Symbol mit grosser Tippflaeche (Kiosk, Finger statt Maus).
+        if (onDismiss != null) {
+            Box(Modifier.size(48.dp).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+                Text("✕", color = Sonn.Warn, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
