@@ -59,8 +59,8 @@ Live-Vorschau (4:3). **Frontkamera** / **Rückkamera**, Schieberegler **Belichtu
 ![Setup Drucker, WLAN und Druckformat](bilder/setup-drucker-2.jpg)
 ![Setup Drucker, Druckformat](bilder/setup-drucker-3.jpg)
 
-1. **WCMPlus-Verbindung:** Statuspunkt (grün = verbunden, rot = nicht erreichbar) mit Adresse; **Erneut prüfen**, **Einstellungen** (Adresse von
-   WCMPlus, Pfad für Verbindungstest, Token optional, Drucker-Adresse IPP – leer = automatisch), **Drucker testen**.
+1. **WCMPlus-Verbindung:** Statuspunkt (grün = verbunden, rot = nicht erreichbar) mit Adresse; **Erneut prüfen**, **Drucker testen** und **Erweiterte Verbindung anzeigen** (Adresse von
+   WCMPlus, Pfad für Verbindungstest, Zugangs-Token, Drucker-Adresse IPP – leer = automatisch suchen; gilt erst nach **Verbindung speichern**).
    Das Ergebnis erscheint darunter: «Gefundene Druckwarteschlangen» (z. B. `QW410-4x4`, `QW410-4x6` mit IPP-Adresse), «Verwendet wird: QW410-4x6», `printer-state`, `printer-state-reasons` und die unterstützten Dokumentformate.
    Im Screenshot steht die WCMPlus-Verbindung auf «Nicht erreichbar» (Portal `192.168.4.1:80`), obwohl die Druckwarteschlangen gefunden wurden: Portal-Prüfung und Druckersuche sind getrennte Abfragen.
 2. **Drucker-WLAN automatisch:** Schalter «Zum Drucken ins Drucker-WLAN wechseln», Name, Passwort und Adresse des Drucker-WLANs,
@@ -73,7 +73,7 @@ Live-Vorschau (4:3). **Frontkamera** / **Rückkamera**, Schieberegler **Belichtu
 
 Die letzten Fotos (Standard 6, höchstens 24 Stunden; beides einstellbar) mit Vorschaubild, Uhrzeit sowie Status von Druck und Download. Ein Tippen öffnet die Grossansicht mit
 **Erneut drucken** (1–3 Abzüge; bei einem Fehler bis zu zweimal neu versucht, je mit 1 Abzug), **Erneut hochladen** (zeigt den neuen QR-Code), **Exportieren** (Dateien im Ordner «Downloads/Fotobox»)
-und **Löschen** (PIN). **Alle löschen** fragt zuerst nach und verlangt die PIN. Schlägt ein Druck fehl, steht am Reiter «(!)». Gäste sehen diese Liste nie.
+und **Löschen** (PIN). **Alle löschen** fragt zuerst nach (mit Häkchen «Download-Links in Nextcloud gleichzeitig widerrufen», standardmässig an; die Fotodateien in Nextcloud bleiben immer) und verlangt die PIN. Schlägt ein Druck fehl, steht am Reiter «(!)». Gäste sehen diese Liste nie.
 
 ### Reiter «Warteschlange»
 

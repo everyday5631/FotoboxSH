@@ -17,6 +17,7 @@ import ch.sonnhalde.fotobox.photo.HistoryEntry
 import ch.sonnhalde.fotobox.photo.PhotoHistory
 import ch.sonnhalde.fotobox.photo.PhotoComposer
 import ch.sonnhalde.fotobox.print.IppPrinter
+import ch.sonnhalde.fotobox.print.PrintTimings
 import ch.sonnhalde.fotobox.print.PrinterNetwork
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -83,6 +84,8 @@ data class UiState(
     /** Fotos, die noch nicht nach SharePoint hochgeladen werden konnten. */
     val queueCount: Int = 0,
     val printerTest: String? = null,
+    /** Ergebnis der Druck-Zeitmessung ohne Papier (Setup, Reiter «Drucker»). */
+    val printSpeedTest: String? = null,
     /** Ergebnis des Upload-Tests im Setup (Text und QR-Code zum Link). */
     val uploadTestText: String? = null,
     val uploadTestQr: Bitmap? = null,
@@ -135,7 +138,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
-        checkConnection()
+        runConnectionCheck(viaPrinterWifi = false)
         viewModelScope.launch {
             withContext(Dispatchers.IO) { history.recoverInterrupted() }
             refreshHistory()
@@ -153,7 +156,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateConfig(config: WcmConfig) {
         settings.save(config)
         _state.update { it.copy(config = config) }
-        checkConnection()
+        runConnectionCheck(viaPrinterWifi = false)
     }
 
     /** Speichert Einstellungen ohne Verbindungstest (z. B. Banner-Text beim Tippen). */
@@ -162,18 +165,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(config = config) }
     }
 
-    fun checkConnection() {
+    /** «Erneut prüfen»: verbindet bei aktivem Drucker-WLAN zuerst damit (Android fragt ggf. um Erlaubnis). */
+    fun checkConnection() = runConnectionCheck(viaPrinterWifi = true)
+
+    private fun runConnectionCheck(viaPrinterWifi: Boolean) {
         _state.update { it.copy(status = WcmStatus.Checking) }
         viewModelScope.launch {
-            var status = client.checkConnection(_state.value.config)
-            if (status is WcmStatus.Offline) {
-                // WCMPlus haengt oft im lokalen WLAN (andere IP als 192.168.4.1): per mDNS suchen wie Mopria.
-                val found = printer.discover(_state.value.config).getOrNull()
-                if (found != null) status = WcmStatus.Online(200, via = printer.foundHost())
+            val config = _state.value.config
+            val status: WcmStatus
+            if (viaPrinterWifi && printerWifiActive(config)) {
+                status = withPrinter(config, 20, ::testStage) { p -> p.discoverAll(config).getOrThrow() to p.foundHost() }.fold(
+                    onSuccess = { (_, host) -> WcmStatus.Online(200, via = "Drucker-WLAN «${config.printerWifiSsid}»" + (host?.let { " · $it" } ?: "")) },
+                    onFailure = { e -> WcmStatus.Offline(e.message ?: "Drucker-WLAN nicht erreichbar") },
+                )
+                _state.update { it.copy(printerTest = null) }
+            } else {
+                var st = client.checkConnection(config)
+                if (st is WcmStatus.Offline) {
+                    // WCMPlus haengt oft im lokalen WLAN (andere IP als 192.168.4.1): per mDNS suchen wie Mopria.
+                    val found = printer.discover(config).getOrNull()
+                    if (found != null) st = WcmStatus.Online(200, via = printer.foundHost())
+                }
+                status = st
             }
             _state.update { it.copy(status = status) }
         }
     }
+
+    private fun testStage(text: String) = _state.update { it.copy(printerTest = text) }
+
+    /**
+     * Fuehrt einen Druckertest aus: ist «Drucker-WLAN automatisch» aktiv, wird zuerst ins Drucker-WLAN gewechselt
+     * (und danach freigegeben), sonst direkt im aktuellen WLAN. Tests laufen nie gleichzeitig mit Druckauftraegen.
+     */
+    private suspend fun <T> withPrinter(config: WcmConfig, readTimeoutS: Long, stage: (String) -> Unit, block: suspend (IppPrinter) -> T): Result<T> =
+        printLock.withLock {
+            if (!printerWifiActive(config)) return@withLock runCatching { block(printer) }
+            stage("Verbinde mit «${config.printerWifiSsid}» … (bitte ggf. «Verbinden» bestätigen)")
+            val result = printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
+                val http = OkHttpClient.Builder().socketFactory(network.socketFactory)
+                    .connectTimeout(5, TimeUnit.SECONDS).readTimeout(readTimeoutS, TimeUnit.SECONDS).build()
+                block(IppPrinter(getApplication(), useMdns = false, http = http))
+            }
+            stage("Zurück ins Internet-WLAN …")
+            kotlinx.coroutines.delay(2500)
+            result
+        }
 
     // ---- Foto-Ablauf: Kamera -> Ergebnis (Upload, QR, Druck) ----
 
@@ -281,23 +318,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val background = backgrounds.load(backgroundId)
         if (background == null) {
             Log.w(TAG, "Hintergrund $backgroundId nicht lesbar")
-            backgroundNote = "Hintergrund konnte nicht geladen werden, es gilt das Originalfoto."
+            if (diagnostics) backgroundNote = "Hintergrund konnte nicht geladen werden, es gilt das Originalfoto."
             return photo
         }
         return runCatching { BackgroundRemover.replace(getApplication<Application>(), photo, background, useHairModel) }.fold(
             onSuccess = { r ->
                 Log.i(TAG, "Hintergrund ersetzt, Personenanteil %.3f".format(r.personShare))
                 // Fast nichts oder fast alles als Person erkannt: fuer die Fehlersuche sichtbar machen.
+                // Gaeste sehen diese Hinweise nur bei eingeschalteter Diagnose; sonst nur Log (Traktandum 24).
                 backgroundNote = when {
-                    r.personShare < 0.01f -> "Keine Person erkannt: das Foto zeigt nur den Hintergrund."
-                    r.personShare > 0.97f -> "Der Hintergrund wurde nicht erkannt (ganzes Bild als Person): das Foto bleibt fast unverändert."
+                    r.personShare < 0.01f -> "Keine Person erkannt: das Foto zeigt nur den Hintergrund.".takeIf { diagnostics }
+                    r.personShare > 0.97f -> "Der Hintergrund wurde nicht erkannt (ganzes Bild als Person): das Foto bleibt fast unverändert.".takeIf { diagnostics }
                     else -> if (diagnostics) "Hintergrund «$label»: ${(r.personShare * 100).toInt()} % des Bildes als Person erkannt, Freistellung ${"%.1f".format(r.millis / 1000f)} s." else null
                 }
                 r.image
             },
             onFailure = { e ->
                 Log.e(TAG, "Hintergrund ersetzen fehlgeschlagen", e)
-                backgroundNote = "Hintergrund konnte nicht ersetzt werden (${e.javaClass.simpleName}: ${e.message}), es gilt das Originalfoto."
+                if (diagnostics) backgroundNote = "Hintergrund konnte nicht ersetzt werden (${e.javaClass.simpleName}: ${e.message}), es gilt das Originalfoto."
                 photo
             },
         )
@@ -313,7 +351,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkPin(pin: String) = pin == Kiosk.pin(getApplication())
 
-    fun setCopies(n: Int) = _state.update { it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies))) }
+    /** Neue Anzahl waehlen; nach einem Druck macht das den Haken wieder zum Druck-Knopf (Traktandum 44). */
+    fun setCopies(n: Int) = _state.update {
+        it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies)), print = if (it.print is PrintState.Done) PrintState.Idle else it.print)
+    }
+
+    /** Gelben Hinweis wegklicken (Traktandum 46). */
+    fun dismissMessage() = _state.update { it.copy(message = null) }
 
     fun backToHome() {
         // Upload fehlgeschlagen und Kunde geht weiter: Foto in die Warteschlange, nichts geht verloren.
@@ -341,7 +385,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val captured = decodeUpright(file)
                     val config = _state.value.config
-                    val backgroundId = if (config.backgroundGuestChoice) _state.value.guestBackgroundId ?: config.backgroundId else config.backgroundId
+                    val chosenId = if (config.backgroundGuestChoice) _state.value.guestBackgroundId ?: config.backgroundId else config.backgroundId
+                    // Ein ausgeblendetes mitgeliefertes Bild gilt nicht mehr (Traktandum 25): dann Original.
+                    val backgroundId = if (!config.showBuiltInBackgrounds && chosenId.startsWith("asset:")) "" else chosenId
                     if (backgroundId.isNotBlank()) _state.update { it.copy(processing = "Sie werden freigestellt und vor Ihren Hintergrund gesetzt …") }
                     val upright = applyBackground(captured, backgroundId, config.backgroundDiagnostics, config.backgroundHairModel)
                     _state.update { it.copy(processing = "Ihr Foto wird fertiggestellt …") }
@@ -417,18 +463,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun printerWifiActive(c: WcmConfig = _state.value.config) = c.printerWifiSwitch && c.printerWifiSsid.isNotBlank()
 
     /** Verbindet voruebergehend mit dem Drucker-WLAN, druckt und gibt es wieder frei (Android kehrt ins Internet-WLAN zurueck). */
-    private suspend fun printViaPrinterWifi(config: WcmConfig, img: PrintImage, copies: Int, stage: (String) -> Unit): Result<String> {
+    private suspend fun printViaPrinterWifi(config: WcmConfig, img: PrintImage, copies: Int, stage: (String) -> Unit, timings: PrintTimings): Result<String> {
         stage("Verbinde mit Drucker-WLAN … (bitte ggf. «Verbinden» bestätigen)")
         val result = printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
+            timings.mark("WLAN-Wechsel (bis verbunden, inkl. «Verbinden»-Abfrage)")
+            timings.note(printerNetwork.describe(network))
             stage("Foto wird gedruckt …")
             val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
                 .connectTimeout(5, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
             // Eigene Instanz: ohne mDNS, feste Adresse des WCMPlus im Drucker-WLAN.
             IppPrinter(getApplication(), useMdns = false, http = client)
-                .printJpeg(config, img.bytes, img.width, img.height, copies).getOrThrow()
+                .printJpeg(config, img.bytes, img.width, img.height, copies, timings).getOrThrow()
         }
+        timings.mark(if (result.isSuccess) "Netz freigeben" else "WLAN-Wechsel oder Druck fehlgeschlagen")
         stage("Zurück ins Internet-WLAN …")
         kotlinx.coroutines.delay(2500)
+        timings.mark("Feste Pause «Zurück ins Internet-WLAN» (2,5 s)")
+        if (config.printMeasureJob) {
+            val back = printerNetwork.awaitInternet(20_000)
+            timings.note("Internet nach der festen Pause: " + (back?.let { if (it == 0L) "schon wieder da" else "noch ${PrintTimings.sec(it)} s gewartet" } ?: "nach 20 s nicht wieder da"))
+            timings.mark("Messung: Warten auf Internet")
+        }
         return result
     }
 
@@ -456,10 +511,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun enqueuePrint(id: String, copies: Int) {
         val n = copies.coerceIn(1, MAX_COPIES)
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet") } }
+            val timings = PrintTimings() // laeuft ab dem Tippen
+            withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet", printTimings = "") } }
             refreshHistory()
             if (_state.value.historyId == id) _state.update { it.copy(print = PrintState.Printing("Druckauftrag wartet …")) }
-            printLock.withLock { runPrintJob(id, n) }
+            timings.mark("Auftrag speichern")
+            printLock.withLock {
+                timings.mark("Warten auf frühere Aufträge")
+                runPrintJob(id, n, timings)
+            }
         }
     }
 
@@ -468,13 +528,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * einem Abzug (nicht noch einmal die ganze Menge). Das Ergebnis steht im Verlauf; der Ergebnis-Bildschirm zeigt es nur,
      * solange dieses Foto noch angezeigt wird.
      */
-    private suspend fun runPrintJob(id: String, copies: Int) {
+    private suspend fun runPrintJob(id: String, copies: Int, timings: PrintTimings) {
         val config = _state.value.config
         fun ui(change: (UiState) -> UiState) { if (_state.value.historyId == id) _state.update(change) }
         fun stage(text: String) = ui { it.copy(print = PrintState.Printing(text)) }
-        suspend fun finish(ok: Boolean, detail: String, sent: Int = 0) {
+        suspend fun finish(ok: Boolean, detail: String, sent: Int = 0, measured: Boolean = false) {
+            val timingText = if (measured) timings.summary().also { timings.logSummary() } else ""
             withContext(Dispatchers.IO) {
-                history.update(id) { it.copy(printStatus = if (ok) "done" else "failed", printDetail = detail, printedAt = System.currentTimeMillis()) }
+                history.update(id) { it.copy(printStatus = if (ok) "done" else "failed", printDetail = detail, printedAt = System.currentTimeMillis(), printTimings = timingText) }
             }
             ui {
                 val printed = it.printedCopies + sent
@@ -491,14 +552,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (jpeg == null) { finish(false, "Das Foto ist nicht mehr gespeichert."); return }
         withContext(Dispatchers.IO) { history.update(id) { it.copy(printStatus = "printing", printDetail = "Druck läuft") } }
         refreshHistory()
+        timings.mark("Foto lesen und Status setzen")
         stage("Foto wird gedruckt …")
 
         val useWifi = printerWifiActive(config)
         if (useWifi) {
             // Upload braucht Internet: erst fertig werden lassen, bevor das WLAN gewechselt wird.
             kotlinx.coroutines.withTimeoutOrNull(30_000) { _state.first { it.upload !is UploadState.Uploading } }
+            timings.mark("Warten auf Upload (vor dem WLAN-Wechsel)")
         }
         val img = withContext(Dispatchers.Default) { encodeJpegForPrint(jpeg, config.printRotation) }
+        timings.mark("Bild vorbereiten (drehen, kodieren)")
 
         val attempts = 1 + PRINT_RETRIES
         var result: Result<String> = Result.failure(IllegalStateException("kein Versuch"))
@@ -510,57 +574,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (attempt > 1) {
                 stage("Neuer Versuch $attempt von $attempts … (1 Abzug)")
                 kotlinx.coroutines.delay(PRINT_RETRY_PAUSE_MS)
+                timings.mark("Pause vor Versuch $attempt")
             }
-            result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage)
-            else printer.printJpeg(config, img.bytes, img.width, img.height, n)
+            result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage, timings)
+            else printer.printJpeg(config, img.bytes, img.width, img.height, n, timings)
             if (result.isSuccess) { sent = n; break }
             Log.w(TAG, "Druck Versuch $attempt von $attempts fehlgeschlagen: ${result.exceptionOrNull()?.message}")
         }
         result.fold(
             onSuccess = { text ->
-                finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent)
+                finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent, measured = true)
             },
             onFailure = { e ->
-                finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempts Versuchen)")
+                finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempts Versuchen)", measured = true)
             },
         )
         if (useWifi) refreshQueue()
     }
 
-    /** Setup-Test: ins Drucker-WLAN wechseln, Warteschlangen suchen, zurueck. */
-    fun testPrinterWifi() {
+    /**
+     * Messung ohne Papier (Traktandum 40): WLAN-Wechsel, Druckersuche und Antwortzeit des Druckers (Get-Printer-Attributes),
+     * dazu Signal im Drucker-WLAN und Rueckkehr ins Internet. Es wird nichts gedruckt. Laeuft nicht gleichzeitig mit einem Druck.
+     */
+    fun testPrintSpeed() {
         val config = _state.value.config
-        if (!printerWifiActive(config)) { _state.update { it.copy(printerTest = "Bitte Drucker-WLAN-Name (SSID) eintragen und den Schalter einschalten.") }; return }
-        _state.update { it.copy(printerTest = "Verbinde mit «${config.printerWifiSsid}» … (bitte ggf. «Verbinden» bestätigen)") }
+        _state.update { it.copy(printSpeedTest = "Messung läuft … (es wird nichts gedruckt)") }
         viewModelScope.launch {
-            val result = printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
-                val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
-                    .connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
-                IppPrinter(getApplication(), useMdns = false, http = client).discoverAll(config).getOrThrow()
+            val t = PrintTimings()
+            val text = printLock.withLock {
+                t.mark("Warten auf laufenden Druck")
+                suspend fun measure(p: IppPrinter) {
+                    val all = p.discoverAll(config, t).also { t.mark("Suche Drucker") }.getOrThrow()
+                    val used = p.pick(all, config)
+                    val rtt = p.roundTrips(used, 5)
+                    t.mark("5 Abfragen an den Drucker")
+                    t.note("Antwortzeit Get-Printer-Attributes in ms: " + rtt.joinToString(", ") { if (it < 0) "Fehler" else "$it" })
+                    val state = used.info.attrs["printer-state"]?.firstOrNull()
+                    t.note("Drucker «${used.queueName}»: " + (when (state) { "3" -> "bereit"; "4" -> "druckt"; "5" -> "gestoppt"; else -> "Zustand ${state ?: "?"}" }) +
+                        ", Gründe: " + used.info.attrs["printer-state-reasons"].orEmpty().joinToString(", ").ifBlank { "keine" })
+                }
+                val outcome = runCatching {
+                    if (printerWifiActive(config)) {
+                        printerNetwork.use(config.printerWifiSsid, config.printerWifiPassword) { network ->
+                            t.mark("WLAN-Wechsel (bis verbunden, inkl. «Verbinden»-Abfrage)")
+                            t.note(printerNetwork.describe(network))
+                            val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
+                                .connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+                            measure(IppPrinter(getApplication(), useMdns = false, http = client))
+                        }.getOrThrow()
+                        t.mark("Netz freigeben")
+                        val back = printerNetwork.awaitInternet(30_000)
+                        t.mark("Rückkehr ins Internet-WLAN")
+                        t.note("Internet wieder da " + (back?.let { "nach ${PrintTimings.sec(it)} s (gerechnet ab Freigabe des Drucker-WLANs, ohne feste Pause)" } ?: "nach 30 s nicht"))
+                    } else {
+                        t.note("WLAN-Wechsel ist aus: Messung im aktuellen WLAN")
+                        measure(IppPrinter(getApplication()))
+                    }
+                }
+                t.logSummary()
+                (if (outcome.isFailure) "✗ ${outcome.exceptionOrNull()?.message}\n" else "✓ ") + t.summary()
             }
-            val text = result.fold(
-                onSuccess = { list -> "✓ Drucker-WLAN erreichbar. Gefundene Druckwarteschlangen:\n" + list.joinToString("\n") { f -> "• ${f.queueName}" } },
-                onFailure = { e -> "✗ ${e.message}" },
-            )
-            _state.update { it.copy(printerTest = text) }
+            _state.update { it.copy(printSpeedTest = text) }
         }
     }
 
+    /** «Drucker testen»: Warteschlangen suchen (bei aktivem Drucker-WLAN zuerst dorthin wechseln). */
     fun testPrinter() {
+        val config = _state.value.config
         _state.update { it.copy(printerTest = "Suche Drucker …") }
         viewModelScope.launch {
-            val result = printer.discoverAll(_state.value.config)
-            val all = result.getOrNull().orEmpty()
+            val result = withPrinter(config, 20, ::testStage) { p ->
+                val list = p.discoverAll(config).getOrThrow()
+                list to p.pick(list, config)
+            }
+            val all = result.getOrNull()?.first.orEmpty()
             _state.update { it.copy(printerQueues = all.map { f -> f.queueName }) }
             val text = result.fold(
-                onSuccess = { list ->
-                    val used = printer.pick(list, _state.value.config)
-                    "Gefundene Druckwarteschlangen:\n" + list.joinToString("\n") { f -> "• ${f.queueName}  (${f.ippUri})" } +
+                onSuccess = { (list, used) ->
+                    (if (printerWifiActive(config)) "✓ Drucker-WLAN erreichbar.\n" else "") +
+                        "Gefundene Druckwarteschlangen:\n" + list.joinToString("\n") { f -> "• ${f.queueName}  (${f.ippUri})" } +
                         "\nVerwendet wird: ${used.queueName}\n" +
                         listOf("printer-state", "printer-state-reasons", "document-format-supported")
                             .joinToString("\n") { k -> "$k: " + used.info.attrs[k].orEmpty().joinToString(", ").take(300) }
                 },
-                onFailure = { e -> e.message ?: "Fehler" },
+                onFailure = { e -> "✗ " + (e.message ?: "Fehler") },
             )
             _state.update { it.copy(printerTest = text) }
         }
@@ -668,13 +765,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearHistory() {
+    /** Loescht den Verlauf auf dem Tablet; mit [revokeLinks] zusaetzlich die Nextcloud-Links (Dateien bleiben in Nextcloud). */
+    fun clearHistory(revokeLinks: Boolean) {
         viewModelScope.launch {
+            val config = _state.value.config
             // Wartende oder laufende Druckauftraege bleiben (der Druck ist Pflicht).
-            withContext(Dispatchers.IO) {
-                history.list().filter { it.printStatus != "pending" && it.printStatus != "printing" }.forEach { history.delete(it.id) }
+            val doomed = withContext(Dispatchers.IO) {
+                history.list().filter { it.printStatus != "pending" && it.printStatus != "printing" }
             }
+            var note: String? = null
+            if (revokeLinks) {
+                val urls = doomed.map { it.uploadUrl }.filter { it.isNotBlank() }
+                if (urls.isNotEmpty()) {
+                    if (config.uploadTarget != "nextcloud" || !uploadConfigured(config)) {
+                        note = "Links nicht widerrufen: Nextcloud ist nicht eingerichtet."
+                    } else {
+                        nextcloud.revokeLinks(config, urls).fold(
+                            onSuccess = { n -> note = "$n Nextcloud-Link${if (n == 1) "" else "s"} widerrufen." },
+                            onFailure = { e -> note = "Links in Nextcloud NICHT widerrufen (${e.message}). Die Fotos wurden trotzdem vom Tablet gelöscht." },
+                        )
+                    }
+                }
+            }
+            withContext(Dispatchers.IO) { doomed.forEach { history.delete(it.id) } }
             refreshHistory()
+            note?.let { n -> _state.update { it.copy(message = n) } }
         }
     }
 
@@ -711,8 +826,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val bmp = PhotoComposer.preview(getApplication(), style, width = 1800)
                 encodeForPrint(bmp, _state.value.config.printRotation, null)
             }
-            val result = printer.printJpeg(_state.value.config, img.bytes, img.width, img.height, copies = 1)
-            _state.update { it.copy(printerTest = result.fold({ it }, { e -> e.message ?: "Testdruck fehlgeschlagen" })) }
+            val config = _state.value.config
+            val result = withPrinter(config, 90, ::testStage) { p -> p.printJpeg(config, img.bytes, img.width, img.height, copies = 1).getOrThrow() }
+            _state.update { it.copy(printerTest = result.fold({ it }, { e -> "✗ " + (e.message ?: "Testdruck fehlgeschlagen") })) }
         }
     }
 

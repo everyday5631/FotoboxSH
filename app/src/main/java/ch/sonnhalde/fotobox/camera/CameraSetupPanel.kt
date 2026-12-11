@@ -111,7 +111,7 @@ fun CameraSetupPanel(
                 onValueChange = { exposure = it; cam.cameraControl.setExposureCompensationIndex(it.roundToInt()) },
                 onValueChangeFinished = { onExposure(exposure.roundToInt()) },
                 valueRange = range.lower.toFloat()..range.upper.toFloat(),
-                colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.HeadingGold),
+                colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.Sun),
             )
         }
         val zs = cam?.cameraInfo?.zoomState?.value
@@ -122,7 +122,7 @@ fun CameraSetupPanel(
                 onValueChange = { zoom = it; cam.cameraControl.setZoomRatio(it) },
                 onValueChangeFinished = { onZoom(zoom) },
                 valueRange = zs.minZoomRatio..zs.maxZoomRatio,
-                colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.HeadingGold),
+                colors = SliderDefaults.colors(thumbColor = Sonn.Navy, activeTrackColor = Sonn.Sun),
             )
         }
     }

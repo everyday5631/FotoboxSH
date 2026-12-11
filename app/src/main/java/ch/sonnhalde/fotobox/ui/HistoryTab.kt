@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
 
     var openId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var revokeLinks by remember { mutableStateOf(true) }
     var pinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -81,11 +83,29 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
     }
 
     if (confirmClear) {
+        val withLinks = state.history.any { it.uploadUrl.isNotBlank() }
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Alle Fotos im Verlauf löschen?") },
-            text = { Text("Druck- und digitale Version aller Fotos werden vom Tablet gelöscht. Das lässt sich nicht rückgängig machen. Wartende Druckaufträge bleiben erhalten.") },
-            confirmButton = { TextButton(onClick = { confirmClear = false; pinAction = actions.onClearHistory }) { Text("Löschen") } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Druck- und digitale Version aller Fotos werden vom Tablet gelöscht. Das lässt sich nicht rückgängig machen. Wartende Druckaufträge bleiben erhalten.")
+                    if (withLinks) {
+                        Row(Modifier.fillMaxWidth().clickable { revokeLinks = !revokeLinks }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = revokeLinks, onCheckedChange = { revokeLinks = it })
+                            Text("Download-Links in Nextcloud gleichzeitig widerrufen")
+                        }
+                        Text(
+                            if (revokeLinks) "Die QR-Codes/Links funktionieren danach nicht mehr. Die Fotodateien bleiben als Backup in Nextcloud."
+                            else "Die Links bleiben in Nextcloud gültig (bis zum Ablauf). Die Fotodateien bleiben als Backup in Nextcloud.",
+                            color = Sonn.Stone, fontSize = 12.sp,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmClear = false; val r = revokeLinks && withLinks; pinAction = { actions.onClearHistory(r) } }) { Text("Löschen") }
+            },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Abbrechen") } },
         )
     }
@@ -130,6 +150,7 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 val (printColor, printText) = printLabel(e)
                 Text("Druck: $printText", color = printColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (e.printDetail.isNotBlank()) Text(e.printDetail, color = Sonn.Stone, fontSize = 12.sp)
+                if (e.printTimings.isNotBlank()) Text("Druckzeiten (Sekunden):\n" + e.printTimings, color = Sonn.Stone, fontSize = 11.sp)
                 val (uploadColor, uploadText) = uploadLabel(e)
                 Text("Download: $uploadText", color = uploadColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (e.uploadUrl.isNotBlank()) {

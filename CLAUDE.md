@@ -4,7 +4,7 @@ Android-App (Kotlin, Jetpack Compose) als Ersatz für die UpReach-Fotobox: Foto 
 Druck auf DNP QW410 über WCMPlus, Kiosk-Modus. Auftraggeber: Pflege- und Betreuungszentrum Sonnhalde AG.
 Details, Gerätefakten und Entscheidungen: **`docs/ENTWICKLUNG.md`** (zuerst lesen). **To-do-Liste (Traktanden) mit Status und Ausführungen: `docs/TRAKTANDEN.md`**
 (von der Nutzerperson auch von Hand bearbeitet; vor jeder Arbeit lesen, neue Wünsche dort als nächste Nummer eintragen). Erkenntnisse der letzten grossen Sitzung
-(Freistellung, Messwerte, Entscheidungen, Testprotokoll): **`docs/ERKENNTNISSE-2026-11-27.md`**. Einstiegs-Prompt für neue Chats: `docs/START-NEUER-CHAT.md`. Bedienung: `README.md`.
+(Freistellung, Messwerte, Entscheidungen, Testprotokoll): **`docs/ERKENNTNISSE-2026-11-27.md`**. **Traktanden nur als Paket** (Regel vom 10.12., Abschnitt «Arbeitspakete» in `docs/TRAKTANDEN.md`): nie einen Einzelpunkt allein umsetzen, immer ein ganzes Paket. Einstiegs-Prompt für neue Chats: `docs/START-NEUER-CHAT.md`. Bedienung: `README.md`.
 
 ## Arbeitsweise (wichtig)
 

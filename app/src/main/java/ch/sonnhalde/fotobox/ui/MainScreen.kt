@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,7 @@ class Actions(
     val onCameraError: (String) -> Unit,
     val onRetryUpload: () -> Unit,
     val onHome: () -> Unit,
+    val onDismissMessage: () -> Unit,
     val onPrint: () -> Unit,
     val onCopies: (Int) -> Unit,
     val onTestPrinter: () -> Unit,
@@ -92,7 +95,7 @@ class Actions(
     val onExitApp: () -> Unit,
     val onOpenWifi: () -> Unit,
     val onTestPrint: () -> Unit,
-    val onTestPrinterWifi: () -> Unit,
+    val onTestPrintSpeed: () -> Unit,
     val onTestUpload: () -> Unit,
     val onRetryQueue: () -> Unit,
     val onClearQueue: () -> Unit,
@@ -103,7 +106,7 @@ class Actions(
     val onReupload: (String) -> Unit,
     val onExportEntry: (String) -> Unit,
     val onDeleteEntry: (String) -> Unit,
-    val onClearHistory: () -> Unit,
+    val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )
 
 @Composable
@@ -117,7 +120,7 @@ fun MainScreen(state: UiState, actions: Actions) {
         Screen.Overview, Screen.Settings -> SetupScreen(state, actions)
         Screen.Welcome -> {
             val context = LocalContext.current
-            WelcomeScreen(state, File(context.filesDir, "start_bg.jpg"), onStart = actions.onStartCapture, onAdmin = { askPin = true })
+            WelcomeScreen(state, File(context.filesDir, "start_bg.jpg"), onStart = actions.onStartCapture, onAdmin = { askPin = true }, onDismissMessage = actions.onDismissMessage)
         }
         // Retail-Modus: langer Druck auf den Banner + PIN fuehrt zurueck ins Setup.
         Screen.Start -> CameraScreen(
@@ -126,6 +129,9 @@ fun MainScreen(state: UiState, actions: Actions) {
             exposureIndex = state.config.exposureIndex,
             zoomRatio = state.config.zoomRatio,
             message = state.message,
+            onDismissMessage = actions.onDismissMessage,
+            soundsEnabled = state.config.soundsEnabled,
+            showBuiltInBackgrounds = state.config.showBuiltInBackgrounds,
             processingText = state.processing,
             showBackgroundPicker = state.config.backgroundGuestChoice,
             selectedBackground = state.guestBackgroundId ?: state.config.backgroundId,
@@ -185,13 +191,13 @@ internal fun SectionTitle(eyebrow: String, title: String) {
     Column {
         Text(eyebrow.uppercase(), color = Sonn.GoldDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text(title, color = Sonn.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
-        Box(Modifier.padding(top = 8.dp).size(width = 48.dp, height = 3.dp).background(Sonn.HeadingGold))
+        Box(Modifier.padding(top = 8.dp).size(width = 48.dp, height = 3.dp).background(Sonn.Sun))
     }
 }
 
 @Composable
 internal fun ConnectionSection(state: UiState, onConfigChange: (WcmConfig) -> Unit, onCheck: () -> Unit, onTestPrinter: () -> Unit) {
-    var editing by remember { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var draft by remember(state.config) { mutableStateOf(state.config) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,19 +223,20 @@ internal fun ConnectionSection(state: UiState, onConfigChange: (WcmConfig) -> Un
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SonnButton("Erneut prüfen", onClick = onCheck, primary = true)
-            SonnButton(if (editing) "Schliessen" else "Einstellungen", onClick = { editing = !editing }, primary = false)
+            SonnButton("Drucker testen", primary = false, onClick = onTestPrinter)
         }
-
-        SonnButton("Drucker testen", primary = false, onClick = onTestPrinter)
         state.printerTest?.let { Text(it, color = Sonn.Stone, fontSize = 13.sp) }
 
-        if (editing) {
+        // Erweiterte Verbindungsangaben: nur noetig, wenn der Drucker nicht von selbst gefunden wird.
+        SonnButton(if (advanced) "Erweiterte Verbindung ausblenden" else "Erweiterte Verbindung anzeigen", primary = false, onClick = { advanced = !advanced })
+        if (advanced) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SonnField("Adresse von WCMPlus", draft.baseUrl, KeyboardType.Uri) { draft = draft.copy(baseUrl = it) }
-                SonnField("Pfad für Verbindungstest", draft.statusPath, KeyboardType.Uri) { draft = draft.copy(statusPath = it) }
-                SonnField("Token (optional)", draft.token, KeyboardType.Password) { draft = draft.copy(token = it) }
-                SonnField("Drucker-Adresse IPP (leer = automatisch)", draft.printerUri, KeyboardType.Uri) { draft = draft.copy(printerUri = it) }
-                SonnButton("Speichern", primary = true, onClick = { onConfigChange(draft); editing = false })
+                Text("Nur ändern, wenn der Drucker nicht automatisch gefunden wird. Die Werte gelten erst nach «Verbindung speichern» und lösen dann eine neue Prüfung aus.", color = Sonn.Stone, fontSize = 12.sp)
+                SonnField("Adresse von WCMPlus (Standard: ${WcmConfig.DEFAULT_BASE_URL})", draft.baseUrl, KeyboardType.Uri) { draft = draft.copy(baseUrl = it) }
+                SonnField("Pfad für Verbindungstest (Standard: /)", draft.statusPath, KeyboardType.Uri) { draft = draft.copy(statusPath = it) }
+                SonnField("Zugangs-Token (leer = keines)", draft.token, KeyboardType.Password) { draft = draft.copy(token = it) }
+                SonnField("Drucker-Adresse IPP (leer = automatisch suchen)", draft.printerUri, KeyboardType.Uri) { draft = draft.copy(printerUri = it) }
+                SonnButton("Verbindung speichern", primary = true, onClick = { onConfigChange(draft); advanced = false })
             }
         }
     }
@@ -270,9 +277,15 @@ internal fun QrSection(state: UiState, onInput: (String) -> Unit, onGenerate: ()
 }
 
 @Composable
-internal fun Notice(text: String) {
-    Box(Modifier.fillMaxWidth().background(Sonn.WarnBg).padding(12.dp)) {
-        Text(text, color = Sonn.Warn, fontSize = 14.sp)
+internal fun Notice(text: String, onDismiss: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(Sonn.WarnBg).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = Sonn.Warn, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        // Schliessen-Symbol mit grosser Tippflaeche (Kiosk, Finger statt Maus).
+        if (onDismiss != null) {
+            Box(Modifier.size(48.dp).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+                Text("✕", color = Sonn.Warn, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -286,10 +299,10 @@ internal fun SonnButton(label: String, primary: Boolean, onDark: Boolean = false
             enabled = enabled,
             shape = MaterialShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Sonn.HeadingGold, contentColor = Sonn.Navy,
+                containerColor = Sonn.Sun, contentColor = Sonn.Anthrazit,
                 disabledContainerColor = Sonn.Line, disabledContentColor = Sonn.Stone,
             ),
-        ) { Text(label, fontWeight = FontWeight.Bold) }
+        ) { Text(label, fontWeight = FontWeight.Bold, color = if (enabled) Sonn.Anthrazit else Sonn.Stone) }
     } else {
         val tone = if (onDark) Sonn.Cream else Sonn.Navy
         OutlinedButton(
@@ -298,7 +311,7 @@ internal fun SonnButton(label: String, primary: Boolean, onDark: Boolean = false
             shape = MaterialShape,
             border = BorderStroke(1.5.dp, if (enabled) tone else Sonn.Line),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = tone, disabledContentColor = Sonn.Stone),
-        ) { Text(label, fontWeight = FontWeight.Bold) }
+        ) { Text(label, fontWeight = FontWeight.Bold, color = if (enabled) tone else Sonn.Stone) }
     }
 }
 
