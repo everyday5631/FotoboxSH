@@ -81,6 +81,28 @@ enum class SetupTab(val label: String) {
 fun SetupScreen(state: UiState, actions: Actions) {
     var tab by rememberSaveable { mutableStateOf(SetupTab.Look) }
     var askExit by remember { mutableStateOf(false) }
+    // Fortschritt und Ergebnis (ZIP-Export): Fenster in der Mitte, damit man es nicht uebersehen kann.
+    state.busy?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Bitte warten") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(color = Sonn.Sun)
+                    Text(text)
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    state.resultDialog?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = actions.onDismissResult,
+            title = { Text(if (text.startsWith("✗")) "Fehlgeschlagen" else "Fertig") },
+            text = { Text(text) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = actions.onDismissResult) { Text("OK") } },
+        )
+    }
     if (askExit) {
         PinDialog(title = "App beenden", onDismiss = { askExit = false },
             onSubmit = { pin -> actions.onCheckPin(pin).also { ok -> if (ok) { askExit = false; actions.onExitApp() } } })

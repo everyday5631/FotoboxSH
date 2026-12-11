@@ -39,8 +39,6 @@ data class BannerStyle(
  */
 object PhotoComposer {
     const val MAX_TEXT = 28
-    /** Breite der digitalen Version in Pixel (Hoehe = 2/3); entspricht dem Sollbild vom 10.12. (900 x 600). */
-    const val DIGITAL_WIDTH = 900
 
     private const val BANNER_RATIO = 0.15f
     private val NAVY = Color.parseColor("#233446")
@@ -79,10 +77,10 @@ object PhotoComposer {
 
     /**
      * Digitale Version (fuer QR/Download), Traktandum 47: dasselbe Seitenverhaeltnis wie der Ausdruck (3:2, Banner im Bild,
-     * mittig zugeschnitten), nur kleiner (hoechstens [maxWidth] Pixel, nie hochgerechnet; Standard 900 x 600).
+     * mittig zugeschnitten), in der vollen Aufloesung des Kamerabildes (hoechstens [maxWidth] Pixel, nie hochgerechnet; seit 11.12. ohne Verkleinerung).
      * Ohne Banner in der digitalen Version ([BannerStyle.digital] aus) bleibt das Foto ohne Banner, ebenfalls 3:2.
      */
-    fun composeDigital(context: Context, photo: Bitmap, style: BannerStyle, maxWidth: Int = DIGITAL_WIDTH): Bitmap {
+    fun composeDigital(context: Context, photo: Bitmap, style: BannerStyle, maxWidth: Int = Int.MAX_VALUE): Bitmap {
         val width = minOf(maxWidth, photo.width).coerceAtLeast(2)
         return compose(context, photo, style, width, withBanner = style.digital)
     }

@@ -85,6 +85,7 @@ class Actions(
     val onRetryUpload: () -> Unit,
     val onHome: () -> Unit,
     val onDismissMessage: () -> Unit,
+    val onDismissResult: () -> Unit,
     val onPrint: () -> Unit,
     val onCopies: (Int) -> Unit,
     val onTestPrinter: () -> Unit,

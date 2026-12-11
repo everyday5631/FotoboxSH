@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
                         onRetryUpload = vm::uploadPhoto,
                         onHome = vm::backToHome,
                         onDismissMessage = vm::dismissMessage,
+                        onDismissResult = vm::dismissResult,
                         onPrint = vm::printPhoto,
                         onCopies = vm::setCopies,
                         onTestPrinter = vm::testPrinter,
