@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 object Sonn {
     val Navy = Color(0xFF233446)
     val NavyDeep = Color(0xFF1A2836)
-    /** Offizielles Sonnengelb (Hauptton der Marke, «Definitionen» des Grafikers): Flaechen, Knoepfe, aktive Reiter. Auf Hell nie als Textfarbe. */
+    /** Offizielles Sonnengelb (Akzent der Marke, «Definitionen» des Grafikers; Grundton ist Cream): Flaechen, Knoepfe, aktive Reiter. Auf Hell nie als Textfarbe. */
     val Sun = Color(0xFFF9B119)
     /** Offizielles Anthrazit: Schrift auf Sonnengelb (Kontrast 7.95:1). */
     val Anthrazit = Color(0xFF282828)
