@@ -24,7 +24,7 @@ Einbau: MODNet läuft auf Erkennungsbild und Personen-Ausschnitt; das weiche Alp
 **Grenze:** MODNet ist für Porträts mit **einer** Hauptperson trainiert; Gruppen sind **nicht getestet** (Annahme: weniger zuverlässig).
 
 ## BiRefNet: nicht eingebaut (Begründung)
-`BiRefNet_lite` (MIT, `onnx-community/BiRefNet_lite-ONNX`) gibt es nur als ONNX: 224 MB (fp32) oder 114 MB (fp16), Eingang fest 1024 x 1024. Gemessen auf dem Cloud-Rechner (fp16, CPU, ONNX Runtime): **eine Inferenz dauerte über 2 Minuten** (fp16 hat dort keine schnellen CPU-Kerne; mit fp32 deutlich weniger, aber Sekunden statt Zehntelsekunden bleibt wahrscheinlich).
+`BiRefNet_lite` (MIT, `onnx-community/BiRefNet_lite-ONNX`) gibt es nur als ONNX: 224 MB (fp32) oder 114 MB (fp16), Eingang fest 1024 x 1024. Gemessen auf dem Cloud-Rechner (fp16, CPU, ONNX Runtime): **Laden plus erste Inferenz dauerten zusammen über 2 Minuten (von mir abgebrochen, Laden und Rechnen nicht getrennt gemessen; fp16 hat auf der CPU keine schnellen Kerne, fp32 wäre schneller)**.
 Zusätzlich: Datei grösser als die 100-MB-Grenze von GitHub (nicht ins Repository), braucht ONNX Runtime Android (+ ca. 15 MB), ein Nachlade-Verfahren und Prüfsumme. Für den Gästebetrieb (Foto, danach wenige Sekunden warten) ungeeignet. Möglich später als Nachbearbeitung oder mit GPU/NNAPI; **nichts davon gebaut oder auf dem Tablet gemessen.**
 
 ## Grösse
