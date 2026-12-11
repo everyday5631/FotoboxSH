@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         onReupload = vm::reuploadEntry,
                         onExportEntry = vm::exportEntry,
                         onExportZip = vm::exportHistoryZip,
+                        onDismissExportResult = vm::dismissExportResult,
                         onDeleteEntry = vm::deleteEntry,
                         onClearHistory = vm::clearHistory,
                     ),

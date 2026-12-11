@@ -45,7 +45,7 @@ fun SonnhaldeBanner(title: String, onLongPress: () -> Unit = {}) {
             )
         }
         Box(
-            Modifier.align(Alignment.BottomStart).padding(start = 24.dp).width(72.dp).height(3.dp).background(Sonn.LogoGold)
+            Modifier.align(Alignment.BottomStart).padding(start = 24.dp).width(72.dp).height(3.dp).background(Sonn.Sun)
         )
     }
 }

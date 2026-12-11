@@ -109,6 +109,7 @@ class Actions(
     val onExportEntry: (String) -> Unit,
     /** Mehrere Fotos als ZIP exportieren: Verlauf-IDs und Inhalt («both», «print», «digital»). */
     val onExportZip: (List<String>, String) -> Unit,
+    val onDismissExportResult: () -> Unit,
     val onDeleteEntry: (String) -> Unit,
     val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )
@@ -229,7 +230,16 @@ internal fun ConnectionSection(state: UiState, onConfigChange: (WcmConfig) -> Un
             SonnButton("Erneut prüfen", onClick = onCheck, primary = true)
             SonnButton("Drucker testen", primary = false, onClick = onTestPrinter)
         }
-        state.printerTest?.let { Text(it, color = Sonn.Stone, fontSize = 13.sp) }
+        // Lange Testausgabe (Liste aller geprueften Adressen): erste Zeile gross, der Rest bei Bedarf (UX-Analyse 11.12.).
+        state.printerTest?.let { full ->
+            val lines = full.lines()
+            var details by rememberSaveable { mutableStateOf(false) }
+            Text(lines.first(), color = if (lines.first().startsWith("✗") || lines.first().contains("nicht gefunden")) Sonn.Error else Sonn.Navy, fontWeight = FontWeight.Bold)
+            if (lines.size > 1) {
+                SonnButton(if (details) "Details ausblenden" else "Details anzeigen (${lines.size - 1} Zeilen)", primary = false, onClick = { details = !details })
+                if (details) Text(lines.drop(1).joinToString("\n"), color = Sonn.Stone, fontSize = 13.sp)
+            }
+        }
 
         // Erweiterte Verbindungsangaben: nur noetig, wenn der Drucker nicht von selbst gefunden wird.
         SonnButton(if (advanced) "Erweiterte Verbindung ausblenden" else "Erweiterte Verbindung anzeigen", primary = false, onClick = { advanced = !advanced })

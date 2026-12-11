@@ -217,12 +217,22 @@ fun CameraScreen(
                 Image(painterResource(R.drawable.sonnhalde_logo_vertical), contentDescription = "Sonnhalde", modifier = Modifier.fillMaxWidth())
             }
             Box(
-                Modifier.size(52.dp).clip(CircleShape).background(Color.Black).clickable(onClick = onBack),
+                Modifier.size(64.dp).clip(CircleShape).background(Color.Black).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) { Text("‹", color = Color.White, fontSize = 34.sp) }
         }
 
-        message?.let { Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).width(420.dp)) { Notice(it, onDismiss = onDismissMessage) } }
+        message?.let { Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 96.dp).width(420.dp)) { Notice(it, onDismiss = onDismissMessage) } }
+
+        // Hinweis vor dem Ausloesen: bisher stand nirgends, wie man ein Foto macht (UX-Analyse 11.12.).
+        if (countdown == null && !shot && processingText == null) {
+            Text(
+                "Zum Fotografieren tippen: auf den runden Auslöser oder irgendwo auf den Bildschirm",
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp).widthIn(max = 560.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0x99000000)).padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+        }
 
         // Rechts: runder Ausloeser
         Box(
@@ -241,14 +251,14 @@ fun CameraScreen(
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("Hintergrund wählen", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Vorschau nur angedeutet; im Foto stehen Sie vor dem Bild.", color = Color(0xCCFFFFFF), fontSize = 12.sp)
+                    Text("Hintergrund wählen", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Vorschau nur angedeutet; im Foto stehen Sie vor dem Bild.", color = Color(0xCCFFFFFF), fontSize = 14.sp)
                     Row(
                         Modifier.padding(top = 8.dp).widthIn(max = 640.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         BackgroundChoice(selected = selected.isEmpty(), onClick = { onSelectBackground("") }) {
-                            Text("Original", color = Sonn.Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Original", color = Sonn.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                         for (item in items) {
                             BackgroundChoice(selected = item.id == selected, onClick = { onSelectBackground(item.id) }) {
@@ -267,7 +277,7 @@ fun CameraScreen(
 
         countdown?.let { c ->
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = c.toString(), color = Sonn.LogoGold, fontSize = 160.sp, fontWeight = FontWeight.Bold)
+                Text(text = c.toString(), color = Sonn.Sun, fontSize = 160.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Bitte lächeln und kurz stillhalten", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x99000000)).padding(horizontal = 20.dp, vertical = 10.dp),
@@ -284,10 +294,10 @@ fun CameraScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                    CircularProgressIndicator(color = Sonn.LogoGold, strokeWidth = 6.dp, modifier = Modifier.size(88.dp))
+                    CircularProgressIndicator(color = Sonn.Sun, strokeWidth = 6.dp, modifier = Modifier.size(88.dp))
                     Text("Foto aufgenommen!", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp))
                     Text(
-                        processingText ?: "Einen Moment bitte …", color = Sonn.LogoGold, fontSize = 24.sp,
+                        processingText ?: "Einen Moment bitte …", color = Sonn.Sun, fontSize = 24.sp,
                         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
                     )
                     Text(
@@ -306,7 +316,7 @@ private fun BackgroundChoice(selected: Boolean, onClick: () -> Unit, content: @C
         Modifier.size(width = 112.dp, height = 76.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(Color.White)
-            .border(if (selected) 4.dp else 1.dp, if (selected) Sonn.LogoGold else Color(0x66FFFFFF), RoundedCornerShape(6.dp))
+            .border(if (selected) 4.dp else 1.dp, if (selected) Sonn.Sun else Color(0x66FFFFFF), RoundedCornerShape(6.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

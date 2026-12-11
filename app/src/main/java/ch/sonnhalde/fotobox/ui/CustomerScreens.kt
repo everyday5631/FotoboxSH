@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ fun SplashScreen(onDone: () -> Unit) {
                 contentDescription = "Sonnhalde, Pflege- und Betreuungszentrum",
                 modifier = Modifier.fillMaxWidth(0.55f),
             )
-            Text("FOTOBOX", color = Sonn.LogoGold, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+            Text("FOTOBOX", color = Sonn.Sun, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
         }
         Text(
             AppVersion.label, color = Sonn.BannerMuted, fontSize = 14.sp,
@@ -108,7 +109,8 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             when (val u = state.upload) {
                 UploadState.Idle, UploadState.Uploading -> Text("QR-Code wird erstellt …", color = Sonn.Stone, fontSize = 16.sp)
                 is UploadState.Failed -> {
-                    Notice("Der Download-Link konnte nicht erstellt werden. ${u.reason}")
+                    // Fuer Gaeste ohne technische Meldung (UX-Analyse 11.12.); der Grund steht im Log, das Foto im Verlauf («Fotos»).
+                    Notice("Der Download-Link konnte gerade nicht erstellt werden. Bitte «Nochmals versuchen» tippen oder das Personal fragen. Der Ausdruck ist davon nicht betroffen.")
                     SonnButton("Nochmals versuchen", primary = false, onClick = actions.onRetryUpload)
                 }
                 is UploadState.Done -> state.qrBitmap?.let { bmp ->
@@ -133,14 +135,14 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             val busy = state.print is PrintState.Printing
             if (remaining > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    SonnButton("−", primary = false, enabled = !busy && state.copies > 1, onClick = { actions.onCopies(state.copies - 1) })
-                    Text("${state.copies} ${if (state.copies == 1) "Abzug" else "Abzüge"}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    SonnButton("+", primary = false, enabled = !busy && state.copies < remaining, onClick = { actions.onCopies(state.copies + 1) })
+                    StepButton("−", enabled = !busy && state.copies > 1, onClick = { actions.onCopies(state.copies - 1) })
+                    Text("${state.copies} ${if (state.copies == 1) "Abzug" else "Abzüge"}", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    StepButton("+", enabled = !busy && state.copies < remaining, onClick = { actions.onCopies(state.copies + 1) })
                 }
             }
             // Gedruckt wird mit dem Haken unten rechts (Traktandum 44); hier nur der Hinweis dazu.
             if (remaining > 0 && state.print !is PrintState.Done) {
-                Text("Anzahl wählen, dann den Haken ✓ drücken: es wird gedruckt.", color = Sonn.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("Anzahl wählen, dann unten rechts «Drucken» ✓ tippen.", color = Sonn.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
             if (remaining <= 0) {
                 Text("Es sind höchstens $MAX_COPIES Abzüge pro Foto möglich.", color = Sonn.Stone, fontSize = 14.sp)
@@ -149,10 +151,11 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             }
             when (val pr = state.print) {
                 PrintState.Idle -> Unit
-                is PrintState.Printing -> Text(pr.stage, color = Sonn.Stone, fontSize = 16.sp)
-                is PrintState.Done -> Text("Ihr Foto wird gedruckt. Haken ✓ = fertig.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                is PrintState.Printing -> Text(pr.stage, color = Sonn.Navy, fontSize = 18.sp, textAlign = TextAlign.Center)
+                is PrintState.Done -> Text("Ihr Foto wird gedruckt. Mit «Fertig» ✓ geht es zurück zum Start.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 is PrintState.Failed -> {
-                    Notice("Drucken nicht möglich. ${pr.reason} Mit dem Haken ✓ nochmals versuchen.")
+                    // Technische Meldung nur fuer das Personal (Verlauf, Reiter «Fotos»); Gaeste sehen einen verstaendlichen Satz.
+                    Notice("Das Foto konnte nicht gedruckt werden. Bitte den Haken ✓ nochmals tippen oder das Personal fragen.")
                     SonnButton("Über Android-Druckdialog drucken", primary = false,
                         onClick = { state.photo?.let { PhotoPrinter.print(context, it) } })
                 }
@@ -167,7 +170,8 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             if (landscape) {
                 // Querformat (Tablet): alles auf einem Bildschirm, ohne Scrollen. Der Haken unten rechts ueberdeckt nur den freien Rand.
                 Row(
-                    Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 16.dp),
+                    // Unten bleibt Platz fuer Haken und Haus, damit Hinweise nicht darunter verschwinden (Befund aus dem Video vom 10.12.).
+                    Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 120.dp),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
                     // Upload aus (Traktandum 36): kein QR-Code, nur die Druck-Version, in der Mitte.
@@ -190,12 +194,21 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
             val remainingCopies = MAX_COPIES - state.printedCopies
             val druckLaeuft = state.print is PrintState.Printing
             val hakenDruckt = remainingCopies > 0 && state.print !is PrintState.Done
-            Box(
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).size(84.dp)
-                    .clip(CircleShape).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
-                    .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome),
-                contentAlignment = Alignment.Center,
-            ) { Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Sun, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            // Beschriftet, weil der Haken zwei Bedeutungen hat: «Drucken» vor dem Druck, danach «Fertig» (UX-Analyse 11.12.).
+            Row(
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(28.dp).height(84.dp)
+                    .clip(RoundedCornerShape(42.dp)).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
+                    .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome)
+                    .padding(horizontal = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Sun, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (druckLaeuft) "Bitte warten" else if (hakenDruckt) "Drucken" else "Fertig",
+                    color = if (druckLaeuft) Sonn.Stone else Sonn.Cream, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                )
+            }
             // Haus unten links, am anderen Ende des Randes: zurueck zum Start ohne Druck.
             Box(
                 Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(28.dp).size(64.dp)
@@ -221,4 +234,14 @@ private fun HouseIcon(color: Color, modifier: Modifier = Modifier) {
         }
         drawPath(house, color, style = stroke)
     }
+}
+
+/** Grosser runder Knopf fuer «−» und «+» (Abzuege): 64 dp statt der kleinen Standardknoepfe, gut treffbar fuer alle Gaeste. */
+@Composable
+private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(64.dp).clip(CircleShape).border(2.dp, if (enabled) Sonn.Navy else Sonn.Line, CircleShape)
+            .background(if (enabled) Sonn.Surface else Sonn.CreamSink).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = if (enabled) Sonn.Navy else Sonn.Stone, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
 }
