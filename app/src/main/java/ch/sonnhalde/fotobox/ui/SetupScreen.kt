@@ -624,9 +624,9 @@ private fun ProcessingSection(state: UiState, actions: Actions) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((level, label) in listOf(
                 ch.sonnhalde.fotobox.wcm.HairModelLevel.NONE to "Kein Modell",
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT to "Jetziges Modell",
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.BETTER to "Besseres Modell",
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST to "Bestes Modell",
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT to "Basis-Modell",
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BETTER to "Erweitertes Modell",
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST to "Premium-Modell",
             )) {
                 val selected = cfg.hairModelLevel == level
                 Box(
@@ -642,9 +642,9 @@ private fun ProcessingSection(state: UiState, actions: Actions) {
         Text(
             when (cfg.hairModelLevel) {
                 ch.sonnhalde.fotobox.wcm.HairModelLevel.NONE -> "Kein Modell: nur die Personen-Erkennung. Am schnellsten, spart Leistung und Akku; Haare können weniger genau sein."
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT -> "Jetziges Modell: kleines Haarmodell (0,8 MB), ergänzt Haare mit wenig Mehraufwand."
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.BETTER -> "Besseres Modell: zusätzlich ein grösseres Modell (16 MB) mit eigener Haar-Erkennung. Genauer, aber mehr Rechenzeit und Akku. Noch nicht auf dem Tablet geprüft."
-                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST -> "Bestes Modell: MODNet (26 MB), ein Portrait-Matting-Modell mit weicher Maske für feine Haarsträhnen. Beste Qualität, am meisten Rechenzeit und Akku; beim ersten Foto lädt es kurz. Noch nicht auf dem Tablet geprüft."
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT -> "Basis-Modell: kleines Haarmodell (0,8 MB), ergänzt Haare mit wenig Mehraufwand."
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BETTER -> "Erweitertes Modell: zusätzlich ein grösseres Modell (16 MB) mit eigener Haar-Erkennung. Genauer, aber mehr Rechenzeit und Akku."
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST -> "Premium-Modell: MODNet (26 MB), ein Portrait-Matting-Modell mit weicher Maske für feine Haarsträhnen, besonders bei hellen Haaren vor hellem Hintergrund. Beste Qualität, braucht aber am meisten Rechenzeit und Akku; beim ersten Foto lädt es kurz."
             },
             color = Sonn.Stone, fontSize = 12.sp,
         )
