@@ -272,7 +272,7 @@ internal fun QrSection(state: UiState, onInput: (String) -> Unit, onGenerate: ()
                 }
             }
         }
-        state.message?.let { Notice(it, onDismiss = actions.onDismissMessage) }
+        state.message?.let { Notice(it) }
     }
 }
 
