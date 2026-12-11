@@ -242,7 +242,7 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 - Bei Fehler oder fehlender Nextcloud-Einrichtung wird trotzdem lokal gelöscht und eine Meldung gezeigt.
 - Einzelnes «Löschen» bleibt unverändert, nur lokal.
 - Doku: `BEDIENUNG.md`, `TRAKTANDEN.md` (Nr. 36).
-- Test: nicht kompiliert und nicht auf dem Tablet getestet, nach PR-Text. Der Build lief danach grün, laut Merge.
+- Test: nicht kompiliert und nicht auf dem Tablet getestet, nach PR-Text.
 
 **#37: Traktandum 39: zwei Konfigurationen** (gemergt, 10.12., Zweig `claude/project-thread-mbvzet`)
 - Nur Doku. Traktandum 39: zwei Konfigurationen (Sonnhalde plus eine weitere) mit «Details K» in `docs/TRAKTANDEN.md`.
