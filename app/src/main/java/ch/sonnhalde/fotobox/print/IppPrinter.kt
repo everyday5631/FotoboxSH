@@ -168,6 +168,13 @@ class IppPrinter(
                 return Result.success(if (copies > 1) "$copies Abzüge an $what gesendet." else "Foto an $what gesendet.")
             }
             lastError = resp?.statusText() ?: result.exceptionOrNull()?.message ?: lastError
+            // Doppeldruck-Schutz (Issue #46): Brach die Verbindung erst nach dem Senden ab (Antwort verloren, Zeitueberschreitung beim Lesen),
+            // kann der Drucker den Auftrag schon angenommen haben. Dann weder vereinfachte Optionen noch die App wiederholen.
+            val error = result.exceptionOrNull()
+            if (resp == null && error != null && !certainlyNotSent(error)) {
+                cachedAll = emptyList()
+                return Result.failure(UncertainPrintException("Antwort des Druckers blieb aus (${error.message ?: error.javaClass.simpleName}); ein Abzug kann trotzdem kommen"))
+            }
         }
         cachedAll = emptyList() // Adresse neu suchen, falls sich der Drucker bewegt hat
         return Result.failure(IllegalStateException("Drucker hat den Auftrag abgelehnt ($lastError)"))
@@ -205,6 +212,17 @@ class IppPrinter(
     private fun jobStateName(state: String) = when (state) {
         "3" -> "wartet"; "4" -> "angehalten"; "5" -> "wird gedruckt"; "6" -> "gestoppt"
         "7" -> "abgebrochen"; "8" -> "abgebrochen (Drucker)"; "9" -> "fertig"; else -> "Zustand $state"
+    }
+
+    /** true, wenn der Fehler vor dem Senden des Auftrags auftrat (keine Verbindung); HTTP-Fehlercodes des Servers gelten als abgelehnt. */
+    private fun certainlyNotSent(e: Throwable): Boolean {
+        var t: Throwable? = e
+        while (t != null) {
+            if (t is java.net.ConnectException || t is java.net.UnknownHostException || t is java.net.NoRouteToHostException) return true
+            if (t is IllegalStateException && t.message?.startsWith("HTTP ") == true) return true
+            t = t.cause
+        }
+        return false
     }
 
     private fun post(httpUrl: String, body: ByteArray): Ipp.Response {
@@ -272,3 +290,6 @@ class IppPrinter(
         return "ipp://${uri.host}:$port$path" to "http://${uri.host}:$port$path"
     }
 }
+
+/** Der Drucker hat den Auftrag evtl. angenommen, die Antwort ging aber verloren: nicht automatisch wiederholen (Doppeldruck). */
+class UncertainPrintException(message: String) : IllegalStateException(message)

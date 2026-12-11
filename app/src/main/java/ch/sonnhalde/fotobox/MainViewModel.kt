@@ -713,6 +713,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var result: Result<String> = Result.failure(IllegalStateException("kein Versuch"))
         var attempt = 0
         var sent = 0
+        var uncertain = false
+        var uncertainCopies = 0
         while (attempt < attempts) {
             attempt++
             val n = if (attempt == 1) copies else 1
@@ -730,6 +732,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             result = if (useWifi) printViaPrinterWifi(config, img, n, ::stage, timings)
             else printer.printJpeg(config, img.bytes, img.width, img.height, n, timings)
             if (result.isSuccess) { sent = n; break }
+            if (result.exceptionOrNull() is ch.sonnhalde.fotobox.print.UncertainPrintException) { uncertain = true; uncertainCopies = n; break }
             Log.w(TAG, "Druck Versuch $attempt von $attempts fehlgeschlagen: ${result.exceptionOrNull()?.message}")
         }
         result.fold(
@@ -737,7 +740,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 finish(true, if (attempt == 1) text else "$text (nach Versuch $attempt, nur 1 Abzug; gewünscht waren $copies)", sent, measured = true)
             },
             onFailure = { e ->
-                finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempts Versuchen)", measured = true)
+                if (uncertain) finish(false, "Ungewiss: ${e.message}. Nicht automatisch wiederholt. Bitte am Drucker prüfen, ob ein Abzug kam, und nur dann erneut drucken.", sent = uncertainCopies, measured = true)
+                else finish(false, "${e.message ?: "Drucken fehlgeschlagen"} (nach $attempt Versuchen)", measured = true)
             },
         )
         if (useWifi) refreshQueue()
