@@ -620,10 +620,30 @@ private fun ProcessingSection(state: UiState, actions: Actions) {
     val cfg = state.config
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Foto", "Freistellung (technisch)")
-        SettingSwitch("Haarmodell verwenden", cfg.backgroundHairModel) { actions.onConfigQuiet(cfg.copy(backgroundHairModel = it)) }
+        Text("Haarmodell", color = Sonn.Navy, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((level, label) in listOf(
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.NONE to "Kein Modell",
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT to "Jetziges Modell",
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST to "Bestes Modell",
+            )) {
+                val selected = cfg.hairModelLevel == level
+                Box(
+                    Modifier.weight(1f).clip(MaterialShape)
+                        .background(if (selected) Sonn.Sun else Sonn.Surface)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) Sonn.Sun else Sonn.Line, MaterialShape)
+                        .clickable { actions.onConfigQuiet(cfg.copy(hairModelLevel = level)) }
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = Sonn.Navy, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+            }
+        }
         Text(
-            if (cfg.backgroundHairModel) "Ergänzt Haare bei der Freistellung, braucht etwas mehr Rechenzeit. Ausschalten, wenn das Foto zu lange dauert; es gilt dann nur die Personen-Erkennung."
-            else "Aus: nur die Personen-Erkennung, schneller, Haare können weniger genau sein.",
+            when (cfg.hairModelLevel) {
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.NONE -> "Kein Modell: nur die Personen-Erkennung. Am schnellsten, spart Leistung und Akku; Haare können weniger genau sein."
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.CURRENT -> "Jetziges Modell: kleines Haarmodell (0,8 MB), ergänzt Haare mit wenig Mehraufwand."
+                ch.sonnhalde.fotobox.wcm.HairModelLevel.BEST -> "Bestes Modell: zusätzlich ein grösseres Modell (16 MB) mit eigener Haar-Erkennung, auch für Gruppen. Genauer, aber mehr Rechenzeit und Akku; beim ersten Foto lädt es kurz. Noch nicht auf dem Tablet geprüft."
+            },
             color = Sonn.Stone, fontSize = 12.sp,
         )
         SettingSwitch("Diagnose-Hinweise zum Hintergrund auf dem Ergebnis (für Tests)", cfg.backgroundDiagnostics) { actions.onConfigQuiet(cfg.copy(backgroundDiagnostics = it)) }

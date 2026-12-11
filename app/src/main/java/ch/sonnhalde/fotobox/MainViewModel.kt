@@ -332,7 +332,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Setzt die Personen auf dem Foto vor den gewaehlten Hintergrund. Ohne Auswahl, bei fehlendem Bild oder wenn die
      * Erkennung scheitert, bleibt das Originalfoto: ein Gast verliert nie sein Foto.
      */
-    private suspend fun applyBackground(photo: Bitmap, backgroundId: String, diagnostics: Boolean, useHairModel: Boolean): Bitmap {
+    private suspend fun applyBackground(photo: Bitmap, backgroundId: String, diagnostics: Boolean, hairLevel: ch.sonnhalde.fotobox.wcm.HairModelLevel): Bitmap {
         backgroundNote = null
         if (backgroundId.isBlank()) {
             if (diagnostics) backgroundNote = "Hintergrund: keiner gewählt (Original)."
@@ -345,7 +345,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (diagnostics) backgroundNote = "Hintergrund konnte nicht geladen werden, es gilt das Originalfoto."
             return photo
         }
-        return runCatching { BackgroundRemover.replace(getApplication<Application>(), photo, background, useHairModel) }.fold(
+        return runCatching { BackgroundRemover.replace(getApplication<Application>(), photo, background, hairLevel) }.fold(
             onSuccess = { r ->
                 Log.i(TAG, "Hintergrund ersetzt, Personenanteil %.3f".format(r.personShare))
                 // Fast nichts oder fast alles als Person erkannt: fuer die Fehlersuche sichtbar machen.
@@ -416,7 +416,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // Ein ausgeblendetes mitgeliefertes Bild gilt nicht mehr (Traktandum 25): dann Original.
                     val backgroundId = if (!config.showBuiltInBackgrounds && chosenId.startsWith("asset:")) "" else chosenId
                     if (backgroundId.isNotBlank()) _state.update { it.copy(processing = "Sie werden freigestellt und vor Ihren Hintergrund gesetzt …") }
-                    val upright = applyBackground(captured, backgroundId, config.backgroundDiagnostics, config.backgroundHairModel)
+                    val upright = applyBackground(captured, backgroundId, config.backgroundDiagnostics, config.hairModelLevel)
                     _state.update { it.copy(processing = "Ihr Foto wird fertiggestellt …") }
                     val style = BannerStyle.from(config)
                     val print = PhotoComposer.compose(getApplication(), upright, style)

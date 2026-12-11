@@ -14,45 +14,60 @@ import kotlin.math.exp
  * Maske des Vorbildes bei Videos, hier immer 0), Ausgang [1, 512, 512, 2] mit Logits (0 = Hintergrund, 1 = Haar).
  * Es ergaenzt die Personen-Erkennung dort, wo diese Haare abschneidet.
  */
-internal class HairModel private constructor(private val interpreter: Interpreter) {
+internal class HairModel private constructor(private val interpreter: Interpreter, private val kind: Kind) {
 
-    /** Wahrscheinlichkeit «Haar» 0..1 je Pixel (SIZE x SIZE, Zeile fuer Zeile); das Bild wird auf SIZE x SIZE gestaucht. */
+    /** Welches Modell: [HAIR] = hair_segmenter (512 px, 2 Klassen), [MULTICLASS] = selfie_multiclass_256x256 (256 px, 6 Klassen, Klasse 1 = Haar). */
+    enum class Kind(val asset: String, val size: Int, val inChannels: Int, val classes: Int) {
+        HAIR("models/hair_segmenter.tflite", 512, 4, 2),
+        MULTICLASS("models/selfie_multiclass_256x256.tflite", 256, 3, 6),
+    }
+
+    /** Kantenlaenge der Ausgabe von [predict]. */
+    val size: Int get() = kind.size
+
+
+    /** Wahrscheinlichkeit «Haar» 0..1 je Pixel (size x size, Zeile fuer Zeile); das Bild wird auf size x size gestaucht. */
     fun predict(bmp: Bitmap): FloatArray {
-        val scaled = if (bmp.width == SIZE && bmp.height == SIZE) bmp else Bitmap.createScaledBitmap(bmp, SIZE, SIZE, true)
-        val px = IntArray(SIZE * SIZE)
-        scaled.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
+        val n = kind.size
+        val scaled = if (bmp.width == n && bmp.height == n) bmp else Bitmap.createScaledBitmap(bmp, n, n, true)
+        val px = IntArray(n * n)
+        scaled.getPixels(px, 0, n, 0, 0, n, n)
 
-        val input = ByteBuffer.allocateDirect(SIZE * SIZE * 4 * 4).order(ByteOrder.nativeOrder())
+        val input = ByteBuffer.allocateDirect(n * n * kind.inChannels * 4).order(ByteOrder.nativeOrder())
         val fin = input.asFloatBuffer()
         for (c in px) {
             fin.put(((c shr 16) and 0xFF) / 255f)
             fin.put(((c shr 8) and 0xFF) / 255f)
             fin.put((c and 0xFF) / 255f)
-            fin.put(0f)
+            if (kind.inChannels == 4) fin.put(0f)
         }
         input.rewind()
 
-        val output = ByteBuffer.allocateDirect(SIZE * SIZE * 2 * 4).order(ByteOrder.nativeOrder())
+        val k = kind.classes
+        val output = ByteBuffer.allocateDirect(n * n * k * 4).order(ByteOrder.nativeOrder())
         interpreter.run(input, output)
         output.rewind()
         val fout = output.asFloatBuffer()
-        return FloatArray(SIZE * SIZE) {
-            // Softmax ueber zwei Klassen = Sigmoid der Differenz.
-            1f / (1f + exp(fout.get(2 * it) - fout.get(2 * it + 1)))
+        return FloatArray(n * n) { i ->
+            // Softmax ueber alle Klassen (Logits); Haar = Klasse 1. Bei zwei Klassen gleich Sigmoid der Differenz.
+            var max = Float.NEGATIVE_INFINITY
+            for (c in 0 until k) max = maxOf(max, fout.get(k * i + c))
+            var sum = 0f
+            for (c in 0 until k) sum += exp(fout.get(k * i + c) - max)
+            exp(fout.get(k * i + 1) - max) / sum
         }
     }
 
-    companion object {
-        const val SIZE = 512
-        private const val ASSET = "models/hair_segmenter.tflite"
+    fun close() = interpreter.close()
 
-        fun load(context: Context): HairModel {
-            val bytes = context.assets.open(ASSET).use { it.readBytes() }
+    companion object {
+        fun load(context: Context, kind: Kind): HairModel {
+            val bytes = context.assets.open(kind.asset).use { it.readBytes() }
             val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
             model.put(bytes)
             model.rewind()
             val options = Interpreter.Options().apply { setNumThreads(4) }
-            return HairModel(Interpreter(model, options))
+            return HairModel(Interpreter(model, options), kind)
         }
     }
 }
