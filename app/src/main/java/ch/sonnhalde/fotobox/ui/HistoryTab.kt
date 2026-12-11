@@ -109,12 +109,25 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
                 SonnButton("Auswahl aufheben", primary = false, enabled = chosen.isNotEmpty(), onClick = { selected = emptySet() })
             }
             Text("Die ZIP-Datei liegt danach im Ordner «Downloads/Fotobox» (Dateimanager oder per USB).", color = Sonn.Stone, fontSize = 12.sp)
+            // «Alle löschen» in einer roten Box, beim ZIP-Export (am besten vorher sichern).
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Sonn.Error.copy(alpha = 0.08f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .border(1.5.dp, Sonn.Error, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Achtung: löscht alle Fotos im Verlauf vom Tablet. Vorher am besten als ZIP sichern.", color = Sonn.Error, fontSize = 12.sp)
+                androidx.compose.material3.Button(
+                    onClick = { confirmClear = true },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Sonn.Error, contentColor = Color.White),
+                ) { Text("Alle löschen …", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            }
         }
         for (e in state.history) HistoryRow(
             e, store, showUpload = cfg.uploadEnabled || e.uploadUrl.isNotBlank(),
             checked = e.id in selected, onCheck = { on -> selected = if (on) selected + e.id else selected - e.id },
         ) { openId = e.id }
-        if (state.history.isNotEmpty()) SonnButton("Alle löschen …", primary = false, onClick = { confirmClear = true })
     }
 
     val open = state.history.firstOrNull { it.id == openId }
