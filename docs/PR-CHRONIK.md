@@ -1,7 +1,7 @@
 # PR-Chronik: alle Pull Requests des Repositories
 
 Stand: 11.12.2026. Grundlage: alle 34 Pull Requests im Repository `everyday5631/FotoboxSH` (#1 bis #42, ohne #15 bis #22; diese Nummern
-sind Issues, z. B. Issue #18 in PR #25). Davon sind 27 gemergt, 2 geschlossen ohne Merge (#13, #34) und 3 offen (#40, #41, #42).
+sind Issues, z. B. Issue #18 in PR #25). Davon sind 30 gemergt, 2 geschlossen ohne Merge (#13, #34) und 2 offen (#41, #42). Stand: 11.12.2026, gegen GitHub geprüft.
 Jeder Eintrag nennt die PR-Nummer, damit man die Quelle im GitHub-Verlauf wiederfindet.
 
 Diese Datei ist für zwei Lesende geschrieben: für Menschen (Nutzerperson, Betreuung, neue Helfende) und für KI-Sitzungen,
@@ -30,7 +30,7 @@ Patchnotes vom 27.11.: `docs/PATCHNOTES-2026-11-27.md`. Gerätefakten und Entsch
 | 02.12.2026 | #27, #28, #29 |
 | 03.12.2026 | #30, #31 |
 | 10.12.2026 | #32 bis #39 (Traktanden-Tag mit Paketen) |
-| 11.12.2026 | #40, #41, #42 (offen) |
+| 11.12.2026 | #40 (gemergt), #41 und #42 (offen) |
 
 Hinweis: Die Daten sind die Erstellungsdaten der PRs. Der Inhalt kann auf älteren Zweigen entstanden sein.
 
@@ -259,9 +259,9 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 - Die digitale Version ist 900 x 765 (4:3-Foto plus Banner darunter). Die ältere Version ist 3:2.
 - **Entscheid:** Sollbild digital = älteres Breitbild 3:2 mit Banner im Bild, nicht 900 x 765.
 
-### Phase 4: Offene PRs (11. Dezember)
+### Phase 4: Jüngste PRs (11. Dezember)
 
-**#40: Paket 1: Haken druckt, Haus-Taste, Hinweise, Töne** (**offen**, Entwurf, 11.12., Zweig `claude/project-thread-8b2ly1`)
+**#40: Paket 1: Haken druckt, Haus-Taste, Hinweise, Töne** (gemergt, 11.12., Zweig `claude/project-thread-8b2ly1`)
 - Paket 1 «Gästeweg und Oberfläche», Traktanden 44, 34, 46, 24, 25, 8. Die Traktanden 26 und 41 waren schon in #32.
 - Traktand 44 und 34, Haken druckt: Der Knopf «DRUCKEN» entfällt. Anzahl wählen, Haken ✓ drücken, es wird gedruckt. Neu unten links eine Haus-Taste (zurück zum Start ohne Druck).
 - Traktand 46: Alle gelben Hinweise haben ein ✕. Ergebnis: bis zum nächsten Foto weg.
@@ -289,7 +289,7 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 - Start mit gezeichneter Animation (#28) oder eigenem Startbild.
 - Foto-Hintergrund: Auswahl beim Fotografieren (#12), Freistellung mit ML Kit und Haarmodell (#11, #14).
 - Countdown mit Rückmeldung «Bitte lächeln» und Bildschirm «Foto aufgenommen!» (#14).
-- Ergebnis ohne Scrollen (#14). Haken druckt (#40, offen). Haus-Taste (#40, offen).
+- Ergebnis ohne Scrollen (#14). Haken druckt (#40, gemergt). Haus-Taste (#40, gemergt).
 
 **Druck**
 - Druckwarteschlange seriell, Foto vom Speicher, Wiederholung bei Fehler mit bis zu 2 Wiederholungen (#24).
@@ -327,7 +327,7 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 | Cream ist Grundton, Sonnengelb Akzent (Hex `#F9B119`, Schrift `#282828`) | #32, #41 | 10.12. |
 | Traktanden nur als Paket umsetzen | #38 | 10.12. |
 | Sollbild digital = 3:2 mit Banner im Bild, nicht 900 x 765 | #39 | 10.12. |
-| Haken druckt, Haus-Taste, Hinweise mit ✕ | #40 (offen) | 11.12. |
+| Haken druckt, Haus-Taste, Hinweise mit ✕ | #40 (gemergt) | 11.12. |
 | Person-erkannt-Diagnose standardmässig aus | #27 (Traktandum 24), #40 | 02.12., 11.12. |
 | Nextcloud-Links mit Ablauf, Standard 12 Stunden | #25 | 27.11. |
 | Haarmodell bleibt, aber abschaltbar | #14 | 27.11. |
