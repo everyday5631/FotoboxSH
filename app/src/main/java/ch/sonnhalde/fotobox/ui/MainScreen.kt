@@ -85,6 +85,7 @@ class Actions(
     val onRetryUpload: () -> Unit,
     val onHome: () -> Unit,
     val onDismissMessage: () -> Unit,
+    val onDismissResult: () -> Unit,
     val onPrint: () -> Unit,
     val onCopies: (Int) -> Unit,
     val onTestPrinter: () -> Unit,
@@ -109,7 +110,6 @@ class Actions(
     val onExportEntry: (String) -> Unit,
     /** Mehrere Fotos als ZIP exportieren: Verlauf-IDs und Inhalt («both», «print», «digital»). */
     val onExportZip: (List<String>, String) -> Unit,
-    val onDismissExportResult: () -> Unit,
     val onDeleteEntry: (String) -> Unit,
     val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )

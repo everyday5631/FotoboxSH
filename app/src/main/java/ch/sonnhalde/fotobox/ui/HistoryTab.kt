@@ -101,29 +101,12 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
         if (state.history.isNotEmpty()) {
             ChoiceRow("ZIP-Export enthält", listOf("Druck und digital" to "both", "nur Druck" to "print", "nur digital" to "digital"), zipContent) { zipContent = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SonnButton("Alle als ZIP exportieren", primary = true, enabled = !state.exportBusy, onClick = { actions.onExportZip(state.history.map { it.id }, zipContent) })
-                SonnButton("Auswahl als ZIP (${chosen.size})", primary = false, enabled = chosen.isNotEmpty() && !state.exportBusy, onClick = { actions.onExportZip(chosen, zipContent) })
+                SonnButton("Alle als ZIP exportieren", primary = true, onClick = { actions.onExportZip(state.history.map { it.id }, zipContent) })
+                SonnButton("Auswahl als ZIP (${chosen.size})", primary = false, enabled = chosen.isNotEmpty(), onClick = { actions.onExportZip(chosen, zipContent) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SonnButton("Alle auswählen", primary = false, onClick = { selected = state.history.map { it.id }.toSet() })
                 SonnButton("Auswahl aufheben", primary = false, enabled = chosen.isNotEmpty(), onClick = { selected = emptySet() })
-            }
-            if (state.exportBusy) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.compose.material3.CircularProgressIndicator(color = Sonn.Sun, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
-                    Text("ZIP wird erstellt … bitte warten.", fontWeight = FontWeight.Bold)
-                }
-            }
-            state.exportResult?.let { text ->
-                Row(
-                    Modifier.fillMaxWidth().background(if (state.exportFailed) Sonn.WarnBg else Sonn.OkBg).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text, color = if (state.exportFailed) Sonn.Error else Sonn.Ok, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                    Box(Modifier.size(48.dp).clickable(onClick = actions.onDismissExportResult), contentAlignment = Alignment.Center) {
-                        Text("✕", color = Sonn.Stone, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
             }
             Text("Die ZIP-Datei liegt danach im Ordner «Downloads/Fotobox» (Dateimanager oder per USB).", color = Sonn.Stone, fontSize = 12.sp)
         }

@@ -16,7 +16,7 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
    (digitale Version mit QR-Code links, Druck-Version mit «DRUCKEN» rechts, Haken = fertig). Nach einstellbaren 90 s ohne Eingabe zurück zum Start (pausiert beim Drucken).
    Beenden: langer Druck auf Logo/Banner, dann PIN (Standard `1234`).
 3. Pro Foto entstehen zwei Bilder (`photo/PhotoComposer`): **Druck-Version** 3:2 mit Banner (Logo mittig, Text links/rechts je max. 28 Zeichen, Farbe, Transparenz, eigenes Logo; `BannerStyle`)
-   und **digitale Version** (seit Paket 2 ebenfalls 3:2, 900 x 600, mittig zugeschnitten, Banner im Bild, optional ein/aus; früher Kamera-Originalformat 4:3 mit angehängtem Banner). Hochgeladen wird die digitale, gedruckt die Druck-Version.
+   und **digitale Version** (seit Paket 2 ebenfalls 3:2, volle Kameraauflösung, JPEG 100, mittig zugeschnitten, Banner im Bild, optional ein/aus; früher Kamera-Originalformat 4:3 mit angehängtem Banner). Hochgeladen wird die digitale, gedruckt die Druck-Version.
 
 ## Pakete
 

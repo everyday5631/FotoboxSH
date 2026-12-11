@@ -31,7 +31,7 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 
 | Nr. | Bereich | Befund | Gewicht | Stand |
 |---|---|---|---|---|
-| P1 | Fotos | **ZIP-Export gibt zu wenig Rückmeldung**: «ZIP-Export läuft …» und das Ergebnis erscheinen als gelbe Meldung oben (ausserhalb des Blickfelds, wenn man nach unten gescrollt hat); die Knöpfe bleiben während des Exports aktiv (Doppelklick möglich); der Erfolgshinweis bleibt dauerhaft stehen. | **hoch** | umgesetzt (Fortschrittsanzeige und grünes/rotes Ergebnisfeld direkt unter den Knöpfen, Knöpfe gesperrt, Erfolg verschwindet nach 15 s, ✕ zum Schliessen) |
+| P1 | Fotos | **ZIP-Export gibt zu wenig Rückmeldung**: «ZIP-Export läuft …» und das Ergebnis erscheinen als gelbe Meldung oben (ausserhalb des Blickfelds, wenn man nach unten gescrollt hat); die Knöpfe bleiben während des Exports aktiv (Doppelklick möglich); der Erfolgshinweis bleibt dauerhaft stehen. | **hoch** | erledigt durch Paket 2 (#43, nach dieser Analyse gemergt): Dialog «ZIP-Export läuft» und Ergebnisdialog; in diesem PR nicht doppelt gebaut |
 | P2 | Drucker | Der Druckertest listet alle geprüften Adressen (7 bis 8 Zeilen `ipp://192.168.4.1:631/… Failed to connect`) in kleiner Schrift; das Ergebnis («Drucker nicht gefunden») geht darin unter (Video 2, Bild 11 bis 14). | mittel | umgesetzt (Ergebnis in der ersten Zeile fett, Rest hinter «Details anzeigen») |
 | P3 | Allgemein | Schriften im Setup 11–13 sp (Hilfetexte, Reiter 14 sp). Auf dem Tablet bei normaler Armlänge lesbar, für Kurzsichtige knapp. Grössere Umbauten sind eine Gestaltungsfrage. | tief | Vorschlag V6 |
 | P4 | Allgemein | Der dunkle Start-Knopf ist in Version 0.1.203 (Video) kaum lesbar (dunkle Schrift auf Navy). Seit Traktandum 41 (Sonnengelb, Anthrazit-Schrift, getestet am 10.12.) behoben. | – | schon erledigt (41) |
@@ -42,7 +42,7 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 - **Aufnahme:** Hinweis «Zum Fotografieren tippen …» oben, grösserer Zurück-Knopf, lesbarere Texte im Hintergrund-Wähler, Sonnengelb statt Logo-Gold (Traktandum 48, Teil Farben).
 - **Ergebnis:** beschrifteter Haken («Drucken» / «Bitte warten» / «Fertig»), grössere «−/+»-Knöpfe, Statuszeile nicht mehr unter dem Haken, **keine technischen Fehlertexte mehr für Gäste** (Grund bleibt im Verlauf «Fotos»).
 - **Farben (48):** Countdown, Ladekreis, Statustext, Auswahlrahmen, «FOTOBOX» im Splash und die Linie im Kopfbalken jetzt Sonnengelb `#F9B119`. Die Konstante `Sonn.LogoGold` bleibt im Code (nicht mehr verwendet).
-- **Personal:** ZIP-Export mit Fortschritt und Ergebnis am Knopf (P1), Druckertest mit zugeklappten Details (P2).
+- **Personal:** Druckertest mit zugeklappten Details (P2). Die ZIP-Rückmeldung (P1) kam durch Paket 2 (#43) als Dialog.
 - Mess- und Prüffunktionen sind unverändert (Druckzeiten, «Messung ohne Papier», Fehlertexte im Foto-Eintrag).
 - Hinweis zu 48: Die Haus-Form wurde **nicht** angefasst (Feinjustierung braucht den Blick auf dem Tablet).
 
@@ -65,5 +65,5 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 3. «−/+» antippen: Zähler und Knopf reagieren, Statuszeile («Verbinde mit Drucker-WLAN …») ist ganz lesbar.
 4. Drucker abschalten, Druck versuchen: Gast sieht nur den einfachen Satz; im Reiter «Fotos» steht die technische Meldung.
 5. Internet trennen, Foto machen: Gast sieht den einfachen Satz zum Download-Link, «Nochmals versuchen» funktioniert.
-6. Reiter «Fotos»: «Alle als ZIP exportieren» tippen: Fortschritt, dann grünes Feld, nach 15 s weg; Knöpfe während des Exports gesperrt.
+6. Reiter «Fotos»: ZIP-Export (Paket 2): Dialog erscheint und das Ergebnis ist verständlich (nur zur Gegenprobe).
 7. Reiter «Drucker», Drucker aus: «Drucker testen»: erste Zeile klar, «Details anzeigen» öffnet die Liste.

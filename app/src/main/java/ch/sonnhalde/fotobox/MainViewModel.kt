@@ -90,6 +90,9 @@ data class UiState(
     /** Platz, den der Foto-Verlauf belegt, und freier Platz auf dem Tablet (Bytes; -1 = noch nicht gemessen). */
     val historyBytes: Long = -1L,
     val freeBytes: Long = -1L,
+    /** Fortschrittsfenster (z. B. ZIP-Export laeuft) und Ergebnisfenster mit «OK» im Setup; null = nichts. */
+    val busy: String? = null,
+    val resultDialog: String? = null,
     val printerTest: String? = null,
     /** Ergebnis der Druck-Zeitmessung ohne Papier (Setup, Reiter «Drucker»). */
     val printSpeedTest: String? = null,
@@ -102,11 +105,6 @@ data class UiState(
     val qrBitmap: Bitmap? = null,
     val savedUri: Uri? = null,
     val message: String? = null,
-    /** ZIP-Export im Reiter «Fotos»: laeuft gerade (Fortschrittsanzeige, Knoepfe gesperrt). */
-    val exportBusy: Boolean = false,
-    /** Ergebnis des letzten ZIP-Exports (Erfolg oder Fehler), direkt unter den Knoepfen; null = nichts zu zeigen. */
-    val exportResult: String? = null,
-    val exportFailed: Boolean = false,
     /** Text, solange nach dem Ausloesen das Foto verarbeitet wird (null = nichts in Arbeit); der Kamera-Bildschirm zeigt ihn an. */
     val processing: String? = null,
     /** Foto im Verlauf, das gerade auf dem Ergebnis-Bildschirm steht (null = keins); Druck und Upload melden sich damit zurueck. */
@@ -382,6 +380,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies)), print = if (it.print is PrintState.Done) PrintState.Idle else it.print)
     }
 
+    fun dismissResult() = _state.update { it.copy(resultDialog = null) }
+
     /** Gelben Hinweis wegklicken (Traktandum 46). */
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
@@ -421,8 +421,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val style = BannerStyle.from(config)
                     val print = PhotoComposer.compose(getApplication(), upright, style)
                     val digital = PhotoComposer.composeDigital(getApplication(), upright, style)
-                    fun jpeg(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
-                    val digitalBytes = jpeg(digital)
+                    fun jpeg(b: Bitmap, quality: Int = 92) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+                    // Digitale Version: volle Aufloesung und hoechste JPEG-Qualitaet (Wunsch 11.12.).
+                    val digitalBytes = jpeg(digital, 100)
                     // Zuerst auf den Speicher: Druck und erneutes Drucken lesen das Foto von dort, es geht nicht mehr verloren.
                     val entry = history.add(jpeg(print), digitalBytes)
                     history.prune(config.historyCount, config.historyHours)
@@ -785,9 +786,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { history.exportToDownloads(id) } }
             _state.update {
-                it.copy(message = result.fold(
-                    onSuccess = { n -> "$n Dateien im Ordner «Downloads/Fotobox» gespeichert." },
-                    onFailure = { e -> "Exportieren fehlgeschlagen: ${e.message}" },
+                it.copy(resultDialog = result.fold(
+                    onSuccess = { n -> "✓ $n Dateien im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ Exportieren fehlgeschlagen: ${e.message}" },
                 ))
             }
         }
@@ -795,26 +796,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Mehrere Fotos des Verlaufs als ZIP nach «Downloads/Fotobox» (Traktandum 37); [content]: «both», «print» oder «digital». */
     fun exportHistoryZip(ids: List<String>, content: String) {
-        if (ids.isEmpty() || _state.value.exportBusy) return
+        if (ids.isEmpty()) { _state.update { it.copy(message = "Keine Fotos zum Exportieren.") }; return }
         viewModelScope.launch {
-            _state.update { it.copy(exportBusy = true, exportResult = null, exportFailed = false) }
+            _state.update { it.copy(busy = "ZIP-Export läuft … (${ids.size} Fotos), bitte kurz warten.") }
             val result = withContext(Dispatchers.IO) {
                 runCatching { history.exportZip(ids, print = content != "digital", digital = content != "print") }
             }
-            // Rueckmeldung direkt am Knopf statt als Meldung oben (UX-Analyse 11.12.); Erfolg blendet sich nach 15 s von selbst aus.
-            val text = result.fold(
-                onSuccess = { (name, n) -> "Fertig: $n Dateien als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
-                onFailure = { e -> "ZIP-Export fehlgeschlagen: ${e.message}" },
-            )
-            _state.update { it.copy(exportBusy = false, exportResult = text, exportFailed = result.isFailure) }
-            if (result.isSuccess) {
-                kotlinx.coroutines.delay(15_000)
-                _state.update { if (it.exportResult == text) it.copy(exportResult = null) else it }
+            _state.update {
+                it.copy(busy = null, resultDialog = result.fold(
+                    onSuccess = { (name, n) -> "✓ ZIP fertig: $n Dateien als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ ZIP-Export fehlgeschlagen: ${e.message}" },
+                ))
             }
         }
     }
-
-    fun dismissExportResult() = _state.update { it.copy(exportResult = null) }
 
     fun deleteEntry(id: String) {
         viewModelScope.launch {
@@ -916,6 +911,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Wartende Fotos als ZIP nach «Downloads/Fotobox» sichern (Traktandum 19), z. B. vor dem Leeren. */
     fun exportQueue() {
         viewModelScope.launch {
+            _state.update { it.copy(busy = "Wartende Fotos werden als ZIP gespeichert …") }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.GERMAN).format(java.util.Date())
@@ -923,9 +919,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.update {
-                it.copy(message = result.fold(
-                    onSuccess = { (name, n) -> "$n Fotos als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
-                    onFailure = { e -> "Exportieren fehlgeschlagen: ${e.message}" },
+                it.copy(busy = null, resultDialog = result.fold(
+                    onSuccess = { (name, n) -> "✓ $n Fotos als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ Exportieren fehlgeschlagen: ${e.message}" },
                 ))
             }
         }
