@@ -130,6 +130,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
                                 t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
                                 // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
                                 t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
+                                t == SetupTab.Printer && state.printerPaused -> " (Pause)"
                                 else -> ""
                             },
                             color = if (active) Sonn.Anthrazit else Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -161,6 +162,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
             when (tab) {
                 SetupTab.System -> SystemTab(state, actions)
                 SetupTab.Printer -> {
+                    PrinterMaintenanceSection(state, actions)
                     PrinterWifiSection(state, actions)
                     ConnectionSection(state, actions.onConfigChange, actions.onCheckConnection, actions.onTestPrinter)
                     PrintFormatSection(state, actions)
@@ -227,6 +229,47 @@ internal fun <T> ChoiceRow(label: String, options: List<Pair<String, T>>, select
     }
 }
 
+/**
+ * Drucker-Wartungsmodus (Traktandum 20): pausieren, damit der Drucker sicher abgekoppelt oder gewartet werden kann; wartende Auftraege
+ * bleiben im Verlauf und gehen nach dem Freigeben der Reihe nach raus. Gaeste merken nichts davon.
+ */
+@Composable
+private fun PrinterMaintenanceSection(state: UiState, actions: Actions) {
+    val waiting = state.history.count { it.printStatus == "pending" }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Drucker", "Wartung: Drucker pausieren und freigeben")
+        Text(
+            "Für Papierwechsel, hängende Aufträge oder Ausschalten des Druckers: «Drucker pausieren» sendet nichts mehr an den Drucker. " +
+                "Gäste drucken wie gewohnt und sehen keinen Hinweis, ihre Aufträge warten gespeichert im Reiter «Fotos». " +
+                "«Drucker freigeben» prüft zuerst den Druckerstatus und sendet dann die wartenden Aufträge der Reihe nach.",
+            color = Sonn.Stone, fontSize = 13.sp,
+        )
+        if (state.printerPaused) {
+            Text(
+                if (state.printerPauseIdle) "⏸ Drucker pausiert. Es läuft nichts mehr: Sie können den Drucker jetzt ausschalten oder trennen."
+                else "⏸ Drucker pausiert. Ein laufender Auftrag wird noch fertig gedruckt, bitte kurz warten …",
+                color = Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            )
+            Text("Wartende Aufträge: $waiting", color = Sonn.Navy, fontSize = 13.sp)
+            val resuming = state.printerResume?.let { it.startsWith("Prüfe") || it.startsWith("Sende") } == true
+            SonnButton("Drucker freigeben", primary = true, enabled = !resuming, onClick = { actions.onResumePrinter(false) })
+            SonnButton("Trotzdem freigeben (ohne Statusprüfung)", primary = false, enabled = !resuming, onClick = { actions.onResumePrinter(true) })
+            Text(
+                "Achtung Doppeldruck: Kam ein Abzug schon aus dem Drucker, obwohl die App einen Fehler sah, steht das Foto im Reiter «Fotos» als fehlgeschlagen und wird " +
+                    "nicht automatisch wiederholt. Nur wartende Aufträge, die nie gesendet wurden, gehen nach dem Freigeben raus. " +
+                    "Beim Einschalten druckt der DNP eine Status-Seite (kostet einen Abzug).",
+                color = Sonn.Stone, fontSize = 12.sp,
+            )
+        } else {
+            SonnButton("Drucker pausieren", primary = false, onClick = actions.onPausePrinter)
+        }
+        state.printerResume?.let { text ->
+            Text(text, color = if (text.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp)
+            if (!text.startsWith("Prüfe") && !text.startsWith("Sende")) SonnButton("Meldung schliessen", primary = false, onClick = actions.onDismissResume)
+        }
+    }
+}
+
 /** Zum Drucken automatisch ins Drucker-WLAN wechseln (und danach zurueck ins Internet-WLAN fuer den QR-Code). */
 @Composable
 private fun PrinterWifiSection(state: UiState, actions: Actions) {
@@ -281,6 +324,8 @@ private fun PrintFormatSection(state: UiState, actions: Actions) {
         )
         SettingSwitch("Beim Drucken auch die Zeit im Drucker messen (Auftragsstatus abfragen)", cfg.printMeasureJob) { actions.onConfigQuiet(cfg.copy(printMeasureJob = it)) }
         Text("Nur zum Messen einschalten: Das Tablet bleibt bis zum Ende des Druckauftrags im Drucker-WLAN, der Druck dauert für die Gäste dadurch länger.", color = Sonn.Stone, fontSize = 12.sp)
+        SettingSwitch("Nach dem Druck nicht fest 2,5 s warten, sondern nur bis das Internet-WLAN wieder da ist (höchstens 8 s)", cfg.printFastReturn) { actions.onConfigQuiet(cfg.copy(printFastReturn = it)) }
+        Text("Zum Vergleichen: gleiche Messung mit Schalter aus und an, die Zeiten stehen bei jedem Foto im Reiter «Fotos». Aus = bisheriges Verhalten. Hat das Gast-WLAN selbst kein Internet, gilt nach 8 s trotzdem weiter.", color = Sonn.Stone, fontSize = 12.sp)
         SonnButton("Messung ohne Papier", primary = false, onClick = actions.onTestPrintSpeed)
         state.printSpeedTest?.let { Text(it, color = if (it.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp) }
         Text("Kunden können bis zu $MAX_COPIES Abzüge drucken.", color = Sonn.Stone, fontSize = 13.sp)

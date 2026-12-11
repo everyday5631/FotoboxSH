@@ -94,6 +94,12 @@ data class UiState(
     val busy: String? = null,
     val resultDialog: String? = null,
     val printerTest: String? = null,
+    /** Drucker im Wartungsmodus (Traktandum 20): es wird nichts gesendet, Auftraege warten im Verlauf. Bleibt nach einem Neustart erhalten. */
+    val printerPaused: Boolean = false,
+    /** true, sobald nach dem Pausieren nichts mehr in Arbeit ist (Drucker darf ausgeschaltet werden). */
+    val printerPauseIdle: Boolean = false,
+    /** Fortschritt oder Ergebnis von «Drucker freigeben» (z. B. «Sende 2 von 5 …»); null = nichts. */
+    val printerResume: String? = null,
     /** Ergebnis der Druck-Zeitmessung ohne Papier (Setup, Reiter «Drucker»). */
     val printSpeedTest: String? = null,
     /** Ergebnis des Upload-Tests im Setup (Text und QR-Code zum Link). */
@@ -116,6 +122,8 @@ data class UiState(
 )
 
 const val MAX_COPIES = 3
+/** IPP-printer-state-reasons (Anfang des Schluesselworts), bei denen «Drucker freigeben» nicht sendet (Traktandum 20; Annahme, WCMPlus nicht geprueft). */
+private val BLOCKING_REASONS = listOf("media-empty", "media-needed", "media-jam", "door-open", "cover-open", "offline", "marker-supply-empty", "stopped", "shutdown")
 private const val TAG = "Fotobox"
 /** Wiederholungen nach einem fehlgeschlagenen Druck, je mit nur einem Abzug (Papier ist knapp, keine doppelten Mengen). */
 private const val PRINT_RETRIES = 2
@@ -144,11 +152,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val history = PhotoHistory(app)
     /** Druckauftraege laufen nacheinander: der WLAN-Wechsel zum Drucker vertraegt keine zwei gleichzeitig. */
     private val printLock = Mutex()
+    private val printerPrefs = app.getSharedPreferences("printer_state", android.content.Context.MODE_PRIVATE)
+    /** Wartungsmodus: gesetzt, bevor ein neuer Auftrag den Drucker erreicht; ueberlebt einen Neustart. */
+    @Volatile private var printerPaused = printerPrefs.getBoolean("paused", false)
+    /** Zuletzt erfolgreich benutzte IPP-Adresse im Drucker-WLAN (Traktandum 40): spart die Suche ueber alle Pfade. */
+    @Volatile private var lastGoodIpp: String? = null
     /** Verhindert, dass zwei Durchgaenge die Upload-Warteschlange gleichzeitig senden (von Hand und automatisch). */
     private val queueLock = Mutex()
     private var digitalJpeg: ByteArray? = null
 
-    private val _state = MutableStateFlow(UiState(config = settings.load(), retail = Kiosk.isEnabled(app), queueCount = UploadQueue(app).count()))
+    private val _state = MutableStateFlow(UiState(config = settings.load(), retail = Kiosk.isEnabled(app), queueCount = UploadQueue(app).count(), printerPaused = printerPaused))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
@@ -504,15 +517,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             stage("Foto wird gedruckt …")
             val client = OkHttpClient.Builder().socketFactory(network.socketFactory)
                 .connectTimeout(5, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
-            // Eigene Instanz: ohne mDNS, feste Adresse des WCMPlus im Drucker-WLAN.
-            IppPrinter(getApplication(), useMdns = false, http = client)
-                .printJpeg(config, img.bytes, img.width, img.height, copies, timings).getOrThrow()
+            // Eigene Instanz: ohne mDNS, feste Adresse des WCMPlus im Drucker-WLAN. Die zuletzt erfolgreiche Warteschlange wird
+            // zuerst allein abgefragt (nur wenn sie zur eingestellten Adresse des Druckers gehoert).
+            val hint = lastGoodIpp?.takeIf { config.printerWifiHost.isNotBlank() && it.contains(config.printerWifiHost.trim()) }
+            val p = IppPrinter(getApplication(), useMdns = false, http = client, hintIppUri = hint)
+            p.printJpeg(config, img.bytes, img.width, img.height, copies, timings).getOrThrow().also { p.lastGoodIppUri?.let { u -> lastGoodIpp = u } }
         }
         timings.mark(if (result.isSuccess) "Netz freigeben" else "WLAN-Wechsel oder Druck fehlgeschlagen")
         stage("Zurück ins Internet-WLAN …")
-        kotlinx.coroutines.delay(2500)
-        timings.mark("Feste Pause «Zurück ins Internet-WLAN» (2,5 s)")
-        if (config.printMeasureJob) {
+        if (config.printFastReturn) {
+            // Statt fester Pause: weiter, sobald Android wieder Internet meldet (hoechstens 8 s; ohne Internet im Gast-WLAN gilt das Zeitlimit).
+            val back = printerNetwork.awaitInternet(8_000)
+            timings.note("Schnelle Rückkehr: Internet " + (back?.let { if (it == 0L) "sofort da" else "nach ${PrintTimings.sec(it)} s da" } ?: "nach 8 s nicht da, weiter"))
+            timings.mark("Warten auf Internet statt fester Pause (höchstens 8 s)")
+        } else {
+            kotlinx.coroutines.delay(2500)
+            timings.mark("Feste Pause «Zurück ins Internet-WLAN» (2,5 s)")
+        }
+        if (config.printMeasureJob && !config.printFastReturn) {
             val back = printerNetwork.awaitInternet(20_000)
             timings.note("Internet nach der festen Pause: " + (back?.let { if (it == 0L) "schon wieder da" else "noch ${PrintTimings.sec(it)} s gewartet" } ?: "nach 20 s nicht wieder da"))
             timings.mark("Messung: Warten auf Internet")
@@ -537,24 +559,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val busy = _state.value.history.firstOrNull { it.id == id }?.printStatus in listOf("pending", "printing")
         if (busy) { _state.update { it.copy(message = "Für dieses Foto läuft schon ein Druckauftrag.") }; return }
         enqueuePrint(id, copies)
-        _state.update { it.copy(message = "Druckauftrag gesendet (bei Fehlern bis zu $PRINT_RETRIES Wiederholungen mit je 1 Abzug).") }
+        _state.update { it.copy(message = if (printerPaused) "Der Drucker ist pausiert: Der Auftrag wartet und geht nach «Drucker freigeben» raus." else "Druckauftrag gesendet (bei Fehlern bis zu $PRINT_RETRIES Wiederholungen mit je 1 Abzug).") }
     }
 
-    /** Legt den Auftrag dauerhaft ab (Status «pending» im Verlauf) und fuehrt ihn aus, sobald kein anderer Druck laeuft. */
-    private fun enqueuePrint(id: String, copies: Int) {
+    /**
+     * Legt den Auftrag dauerhaft ab (Status «pending» im Verlauf) und fuehrt ihn aus, sobald kein anderer Druck laeuft.
+     * Ist der Drucker pausiert (Traktandum 20), bleibt der Auftrag «pending», ohne etwas zu senden; der Gast sieht dasselbe wie
+     * bei einem normalen Auftrag (Entscheid: «der Gast braucht das nicht zu wissen»).
+     */
+    private fun enqueuePrint(id: String, copies: Int): Job {
         val n = copies.coerceIn(1, MAX_COPIES)
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val timings = PrintTimings() // laeuft ab dem Tippen
             withContext(Dispatchers.IO) { history.update(id) { it.copy(copies = n, printStatus = "pending", printDetail = "Auftrag wartet", printTimings = "") } }
             refreshHistory()
             if (_state.value.historyId == id) _state.update { it.copy(print = PrintState.Printing("Druckauftrag wartet …")) }
             timings.mark("Auftrag speichern")
             printLock.withLock {
+                // Erst hier pruefen: ein Auftrag, der auf einen laufenden Druck gewartet hat, darf nach dem Pausieren nicht mehr los.
+                if (printerPaused) { deferForPause(id, n); return@withLock }
                 timings.mark("Warten auf frühere Aufträge")
                 runPrintJob(id, n, timings)
             }
         }
     }
+
+    /** Auftrag bleibt wartend, weil der Drucker pausiert ist; der Gast sieht den normalen Text «Ihr Foto wird gedruckt». */
+    private suspend fun deferForPause(id: String, copies: Int) {
+        withContext(Dispatchers.IO) { history.update(id) { it.copy(printStatus = "pending", printDetail = "Wartet: Drucker ist pausiert") } }
+        if (_state.value.historyId == id) _state.update {
+            val printed = it.printedCopies + copies
+            it.copy(print = PrintState.Done("Auftrag gespeichert"), printedCopies = printed, copies = it.copies.coerceIn(1, maxOf(1, MAX_COPIES - printed)))
+        }
+        refreshHistory()
+    }
+
+    private fun setPaused(paused: Boolean) {
+        printerPaused = paused
+        printerPrefs.edit().putBoolean("paused", paused).apply()
+        _state.update { it.copy(printerPaused = paused, printerPauseIdle = false) }
+    }
+
+    /**
+     * «Drucker pausieren» (Traktandum 20): ab sofort wird nichts mehr gesendet, neue Auftraege warten im Verlauf. Ein laufender Auftrag
+     * wird noch fertig gedruckt (hoechstens 5 Minuten); danach meldet die App, dass der Drucker abgekoppelt werden darf.
+     */
+    fun pausePrinter() {
+        if (printerPaused) return
+        setPaused(true)
+        _state.update { it.copy(printerResume = null) }
+        viewModelScope.launch {
+            val idle = kotlinx.coroutines.withTimeoutOrNull(5 * 60_000L) { printLock.withLock { true } } == true
+            if (printerPaused) _state.update { it.copy(printerPauseIdle = idle) }
+            refreshHistory()
+        }
+    }
+
+    /**
+     * «Drucker freigeben»: prueft zuerst den Druckerstatus (Papier, Deckel, gestoppt) und sendet dann die wartenden Auftraege der Reihe nach,
+     * aeltester zuerst. Bei einem Fehler bleibt der Drucker pausiert und die restlichen Auftraege warten (kein Doppeldruck durch Nachsenden).
+     * [force] ueberspringt die Statusprufung (Knopf «Trotzdem freigeben»).
+     */
+    fun resumePrinter(force: Boolean = false) {
+        if (!printerPaused || _state.value.printerResume?.startsWith("Prüfe") == true || _state.value.printerResume?.startsWith("Sende") == true) return
+        viewModelScope.launch {
+            val config = _state.value.config
+            if (!force) {
+                _state.update { it.copy(printerResume = "Prüfe Drucker …") }
+                val check = withPrinter(config, 20, { t -> _state.update { it.copy(printerResume = "Prüfe Drucker … $t") } }) { p ->
+                    p.pick(p.discoverAll(config).getOrThrow(), config)
+                }
+                val found = check.getOrElse { e ->
+                    _state.update { it.copy(printerResume = "✗ Drucker nicht erreichbar: ${e.message ?: "unbekannt"}\nEr bleibt pausiert. Drucker einschalten und nochmals «Drucker freigeben» drücken.") }
+                    return@launch
+                }
+                val state = found.info.attrs["printer-state"]?.firstOrNull()
+                val reasons = found.info.attrs["printer-state-reasons"].orEmpty()
+                val blockers = reasons.filter { r -> !r.endsWith("-report") && BLOCKING_REASONS.any { r.startsWith(it) } }
+                if (state == "5" || blockers.isNotEmpty()) {
+                    _state.update {
+                        it.copy(printerResume = "✗ Der Drucker meldet: " + (if (state == "5") "gestoppt" else "bereit") +
+                            ", Gründe: ${reasons.joinToString(", ").ifBlank { "keine" }}.\nEr bleibt pausiert. Papier, Deckel und Kabel prüfen, dann nochmals «Drucker freigeben» oder «Trotzdem freigeben».")
+                    }
+                    return@launch
+                }
+            }
+            val waiting = withContext(Dispatchers.IO) { history.list().filter { it.printStatus == "pending" }.reversed() }
+            setPaused(false)
+            if (waiting.isEmpty()) { _state.update { it.copy(printerResume = "✓ Drucker freigegeben. Keine wartenden Aufträge.") }; return@launch }
+            var done = 0
+            for ((i, e) in waiting.withIndex()) {
+                _state.update { it.copy(printerResume = "Sende ${i + 1} von ${waiting.size} …") }
+                enqueuePrint(e.id, e.copies).join()
+                val status = withContext(Dispatchers.IO) { history.get(e.id)?.printStatus }
+                if (status == "failed") {
+                    // Drucker offenbar nicht in Ordnung: restliche Auftraege nicht blind nachsenden.
+                    setPaused(true)
+                    _state.update { it.copy(printerResume = "✗ Auftrag ${i + 1} von ${waiting.size} ist fehlgeschlagen ($done gedruckt). Der Drucker ist wieder pausiert, die übrigen Aufträge warten. Grund beim Foto im Reiter «Fotos».") }
+                    refreshHistory()
+                    return@launch
+                }
+                done++
+            }
+            _state.update { it.copy(printerResume = "✓ Drucker freigegeben, $done von ${waiting.size} wartenden Aufträgen gedruckt.") }
+            refreshHistory()
+        }
+    }
+
+    fun dismissResume() = _state.update { it.copy(printerResume = null) }
 
     /**
      * Druckt das Foto aus dem Verlauf. Schlaegt der erste Versuch fehl, folgen bis zu [PRINT_RETRIES] Wiederholungen mit je
@@ -604,6 +716,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (attempt < attempts) {
             attempt++
             val n = if (attempt == 1) copies else 1
+            if (attempt > 1 && printerPaused) {
+                // Pausiert nach einem Fehlversuch: der Auftrag war abgelehnt, nichts kam raus; er wartet und geht nach dem Freigeben nochmals raus.
+                deferForPause(id, copies)
+                withContext(Dispatchers.IO) { history.update(id) { it.copy(printDetail = "Wartet: Drucker pausiert (Versuch ${attempt - 1} fehlgeschlagen)") } }
+                return
+            }
             if (attempt > 1) {
                 stage("Neuer Versuch $attempt von $attempts … (1 Abzug)")
                 kotlinx.coroutines.delay(PRINT_RETRY_PAUSE_MS)
@@ -929,6 +1047,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Testdruck mit Platzhalterfoto und Banner, um Drucker und Layout zu pruefen. */
     fun testPrint() {
+        if (printerPaused) { _state.update { it.copy(printerTest = "Der Drucker ist pausiert. Erst «Drucker freigeben».") }; return }
         _state.update { it.copy(printerTest = "Testdruck wird gesendet …") }
         viewModelScope.launch {
             val img = withContext(Dispatchers.Default) {

@@ -36,7 +36,13 @@ class IppPrinter(
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .build(),
+    /** Zuletzt erfolgreich benutzte IPP-Adresse (Traktandum 40): wird zuerst allein abgefragt, bevor alle Pfade durchprobiert werden. */
+    private val hintIppUri: String? = null,
 ) {
+    /** IPP-Adresse des letzten erfolgreichen Auftrags; null, solange nichts gedruckt wurde. */
+    @Volatile var lastGoodIppUri: String? = null
+        private set
+
     data class Found(val ippUri: String, val httpUrl: String, val info: Ipp.Response) {
         /** z. B. «QW410-4x6»: Beim WCMPlus gibt es pro Papierformat eine eigene Warteschlange. */
         val queueName: String get() = ippUri.substringAfterLast('/')
@@ -63,6 +69,17 @@ class IppPrinter(
         if (config.printerUri.isBlank()) cachedAll.takeIf { it.isNotEmpty() }?.let {
             timings?.note("Suche: Warteschlange aus dem Zwischenspeicher (keine Abfrage)")
             return@withContext Result.success(it)
+        }
+        if (config.printerUri.isBlank() && !hintIppUri.isNullOrBlank()) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val (ipp, httpUrl) = normalize(hintIppUri)
+            val resp = runCatching { post(httpUrl, Ipp.getPrinterAttributes(ipp)) }.getOrNull()
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            if (resp != null && resp.ok) {
+                timings?.note("Suche: gemerkte Warteschlange ${ipp.substringAfter("631")} antwortete nach $ms ms, übrige Pfade nicht abgefragt")
+                return@withContext Result.success(listOf(Found(ipp, httpUrl, resp)).also { cachedAll = it })
+            }
+            timings?.note("Suche: gemerkte Warteschlange ${ipp.substringAfter("631")} antwortete nicht ($ms ms), volle Suche folgt")
         }
         val tried = java.util.concurrent.CopyOnWriteArrayList<String>()
         val probes = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -146,6 +163,7 @@ class IppPrinter(
             timings?.mark("Senden (bis Antwort des Druckers)")
             if (resp != null && resp.ok) {
                 if (config.printMeasureJob && timings != null) pollJob(printer, resp.attrs["job-id"]?.firstOrNull()?.toIntOrNull(), timings)
+                lastGoodIppUri = printer.ippUri
                 val what = "${printer.queueName} ($mime)"
                 return Result.success(if (copies > 1) "$copies Abzüge an $what gesendet." else "Foto an $what gesendet.")
             }
