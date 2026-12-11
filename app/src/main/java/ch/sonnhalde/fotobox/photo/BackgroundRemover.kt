@@ -1,6 +1,7 @@
 package ch.sonnhalde.fotobox.photo
 
 import android.content.Context
+import ch.sonnhalde.fotobox.wcm.HairModelLevel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -41,8 +42,8 @@ object BackgroundRemover {
     private const val HAIR_NEAR_DIV = 16
     private const val HAIR_GATE_GAIN = 6f
 
-    private var hairModel: HairModel? = null
-    private var hairFailed = false
+    private val models = HashMap<HairModel.Kind, HairModel>()
+    private val failed = HashSet<HairModel.Kind>()
 
     private val segmenter by lazy {
         Segmentation.getClient(
@@ -63,13 +64,13 @@ object BackgroundRemover {
     /** Rohe Modellausgabe: Konfidenz «Person» 0..1 je Pixel der Maske (w x h, meist 256 x 256). */
     private class Confidence(val w: Int, val h: Int, val v: FloatArray)
 
-    suspend fun replace(context: Context, photo: Bitmap, background: Bitmap, useHairModel: Boolean = true): Replacement {
+    suspend fun replace(context: Context, photo: Bitmap, background: Bitmap, hairLevel: HairModelLevel = HairModelLevel.CURRENT): Replacement {
         val t0 = System.currentTimeMillis()
         val person = downscale(photo, MAX_SIDE)
         val w = person.width
         val h = person.height
 
-        val (soft, gw, gh) = buildMask(context, person, useHairModel)
+        val (soft, gw, gh) = buildMask(context, person, hairLevel)
         var sum = 0.0
         for (v in soft) sum += v
         val share = (sum / soft.size).toFloat()
@@ -103,7 +104,7 @@ object BackgroundRemover {
             out.setPixels(personRow, 0, w, 0, y, w, 1)
         }
         val millis = System.currentTimeMillis() - t0
-        Log.i(TAG, "Freistellung %d ms (Foto %dx%d, Maske %dx%d, Haarmodell %s)".format(millis, w, h, gw, gh, if (useHairModel) "an" else "aus"))
+        Log.i(TAG, "Freistellung %d ms (Foto %dx%d, Maske %dx%d, Haarmodell: %s)".format(millis, w, h, gw, gh, hairLevel.key))
         return Replacement(out, share, millis)
     }
 
@@ -126,7 +127,7 @@ object BackgroundRemover {
      * 3. Haarmodell: ergaenzt Haare nahe an der Person, wo die Personen-Erkennung sie abschneidet.
      * 4. Guided Filter: der Maskenrand wird an die Kanten des Fotos angelegt (Haare, Schultern), statt am groben Raster zu haengen.
      */
-    private suspend fun buildMask(context: Context, person: Bitmap, useHairModel: Boolean): Triple<FloatArray, Int, Int> {
+    private suspend fun buildMask(context: Context, person: Bitmap, hairLevel: HairModelLevel): Triple<FloatArray, Int, Int> {
         val small = downscale(person, SEGMENT_SIDE)
         val gw = small.width
         val gh = small.height
@@ -166,7 +167,17 @@ object BackgroundRemover {
             }
         }
 
-        if (useHairModel) addHair(context, small, cropBitmap, cropRegion, mask, gw, gh)
+        val kinds = when (hairLevel) {
+            HairModelLevel.NONE -> emptyList()
+            HairModelLevel.CURRENT -> listOf(HairModel.Kind.HAIR)
+            HairModelLevel.BETTER -> listOf(HairModel.Kind.MULTICLASS, HairModel.Kind.HAIR)
+            HairModelLevel.BEST -> listOf(HairModel.Kind.MODNET, HairModel.Kind.HAIR)
+        }
+        // Nicht mehr gebrauchte Modelle freigeben (Speicher, Akku).
+        models.keys.filter { it !in kinds }.forEach { models.remove(it)?.close() }
+        if (kinds.isNotEmpty()) {
+            addHair(context, kinds, small, cropBitmap, cropRegion, mask, gw, gh)
+        }
 
         // Fuehrungsbild: Helligkeit des Erkennungsbildes.
         val px = IntArray(gw * gh)
@@ -210,16 +221,23 @@ object BackgroundRemover {
         return intArrayOf(gx0, gy0, cw, ch)
     }
 
-    private fun hairModel(context: Context): HairModel? {
-        hairModel?.let { return it }
-        if (hairFailed) return null
+    private fun hairModel(context: Context, kind: HairModel.Kind): HairModel? {
+        models[kind]?.let { return it }
+        if (kind in failed) return null
         return try {
-            HairModel.load(context.applicationContext).also { hairModel = it }
+            HairModel.load(context.applicationContext, kind).also { models[kind] = it }
         } catch (e: Throwable) {
-            hairFailed = true
-            Log.w(TAG, "Haarmodell nicht verfuegbar, es gilt nur die Personen-Erkennung", e)
+            failed += kind
+            Log.w(TAG, "Haarmodell %s nicht verfuegbar".format(kind.name), e)
             null
         }
+    }
+
+    /** Gibt die geladenen Haarmodelle frei (z. B. nach Wechsel der Stufe); sie werden beim naechsten Foto neu geladen. */
+    fun releaseHairModels() {
+        models.values.forEach { runCatching { it.close() } }
+        models.clear()
+        failed.clear()
     }
 
     /**
@@ -227,20 +245,29 @@ object BackgroundRemover {
      * (feiner). Haare zaehlen nur nahe an der erkannten Person, damit dunkle Dinge im Hintergrund nicht als Haar durchgehen.
      * Faellt das Haarmodell aus, bleibt die Maske unveraendert.
      */
-    private fun addHair(context: Context, small: Bitmap, crop: Bitmap?, region: IntArray?, mask: FloatArray, gw: Int, gh: Int) {
-        val model = hairModel(context) ?: return
+    private fun addHair(context: Context, kinds: List<HairModel.Kind>, small: Bitmap, crop: Bitmap?, region: IntArray?, mask: FloatArray, gw: Int, gh: Int) {
+        val loaded = kinds.mapNotNull { hairModel(context, it) }
+        if (loaded.isEmpty()) return
         try {
             val t0 = System.currentTimeMillis()
-            val hair = MaskMath.resizeBilinear(model.predict(small), HairModel.SIZE, HairModel.SIZE, gw, gh)
-            if (crop != null && region != null) {
-                val gx0 = region[0]
-                val gy0 = region[1]
-                val cw = region[2]
-                val ch = region[3]
-                val fine = MaskMath.resizeBilinear(model.predict(crop), HairModel.SIZE, HairModel.SIZE, cw, ch)
-                for (y in 0 until ch) for (x in 0 until cw) {
-                    val i = (gy0 + y) * gw + gx0 + x
-                    hair[i] = maxOf(hair[i], fine[y * cw + x])
+            // Je Modell Haar-Wahrscheinlichkeit auf Erkennungsbild und Ausschnitt; mehrere Modelle werden mit max vereint.
+            val hair = FloatArray(gw * gh)
+            // MODNet liefert ein weiches Personen-Alpha (kein reines Haar): es wird nicht verschaerft, sondern direkt (mit Tor) verwendet.
+            val alpha = FloatArray(gw * gh)
+            for (model in loaded) {
+                val target = if (model.kind == HairModel.Kind.MODNET) alpha else hair
+                val h1 = MaskMath.resizeBilinear(model.predict(small), model.size, model.size, gw, gh)
+                for (i in target.indices) target[i] = maxOf(target[i], h1[i])
+                if (crop != null && region != null) {
+                    val gx0 = region[0]
+                    val gy0 = region[1]
+                    val cw = region[2]
+                    val ch = region[3]
+                    val fine = MaskMath.resizeBilinear(model.predict(crop), model.size, model.size, cw, ch)
+                    for (y in 0 until ch) for (x in 0 until cw) {
+                        val i = (gy0 + y) * gw + gx0 + x
+                        target[i] = maxOf(target[i], fine[y * cw + x])
+                    }
                 }
             }
             // Nahbereich der Person (Anteil Personenpixel im Fenster), daraus ein Tor 0..1.
@@ -251,14 +278,14 @@ object BackgroundRemover {
             for (i in mask.indices) {
                 if (hair[i] > 0.5f) hairShare += 1.0
                 val gate = minOf(1f, near[i] * HAIR_GATE_GAIN)
-                val h = MaskMath.smoothstep(hair[i], HAIR_LOW, HAIR_HIGH) * gate
+                val h = maxOf(MaskMath.smoothstep(hair[i], HAIR_LOW, HAIR_HIGH), alpha[i]) * gate
                 if (h > mask[i]) {
                     added += h - mask[i]
                     mask[i] = h
                 }
             }
-            Log.i(TAG, "Haarmodell %d ms, Haar im Bild %.3f, zur Maske ergaenzt %.4f".format(
-                System.currentTimeMillis() - t0, hairShare / mask.size, added / mask.size))
+            Log.i(TAG, "Haarmodell (%s) %d ms, Haar im Bild %.3f, zur Maske ergaenzt %.4f".format(
+                kinds.joinToString("+") { it.name }, System.currentTimeMillis() - t0, hairShare / mask.size, added / mask.size))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

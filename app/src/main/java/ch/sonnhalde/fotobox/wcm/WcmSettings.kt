@@ -38,8 +38,8 @@ data class WcmConfig(
     val showBuiltInBackgrounds: Boolean = true,
     /** Toene fuer Countdown, Ausloesen und fertiges Foto. */
     val soundsEnabled: Boolean = true,
-    /** Haarmodell bei der Freistellung verwenden (genauere Haare, etwas mehr Rechenzeit); aus = nur Personen-Erkennung. */
-    val backgroundHairModel: Boolean = true,
+    /** Haarmodell bei der Freistellung: aus, bisheriges, besseres (MediaPipe multiclass) oder bestes (MODNet); genauer = mehr Rechenzeit. */
+    val hairModelLevel: HairModelLevel = HairModelLevel.CURRENT,
     /** Countdown vor der Aufnahme in Sekunden. */
     val timerSeconds: Int = 3,
     /** Kamera: Belichtungskorrektur (Index) und Zoom, wie bei UpReach «Camera settings». */
@@ -116,7 +116,9 @@ class WcmSettings(context: Context) {
         backgroundDiagnostics = prefs.getBoolean("backgroundDiagnosticsV2", false),
         showBuiltInBackgrounds = prefs.getBoolean("showBuiltInBackgrounds", true),
         soundsEnabled = prefs.getBoolean("soundsEnabled", true),
-        backgroundHairModel = prefs.getBoolean("backgroundHairModel", true),
+        // Alter Schalter «Haarmodell verwenden» (an/aus) gilt weiter, solange die neue Stufe nie gespeichert wurde.
+        hairModelLevel = HairModelLevel.fromKey(prefs.getString("hairModelLevel", null))
+            ?: if (prefs.getBoolean("backgroundHairModel", true)) HairModelLevel.CURRENT else HairModelLevel.NONE,
         timerSeconds = prefs.getInt("timerSeconds", 3),
         exposureIndex = prefs.getInt("exposureIndex", 0),
         zoomRatio = prefs.getFloat("zoomRatio", 1f),
@@ -166,7 +168,7 @@ class WcmSettings(context: Context) {
             .putBoolean("backgroundDiagnosticsV2", config.backgroundDiagnostics)
             .putBoolean("showBuiltInBackgrounds", config.showBuiltInBackgrounds)
             .putBoolean("soundsEnabled", config.soundsEnabled)
-            .putBoolean("backgroundHairModel", config.backgroundHairModel)
+            .putString("hairModelLevel", config.hairModelLevel.key)
             .putInt("timerSeconds", config.timerSeconds)
             .putInt("exposureIndex", config.exposureIndex)
             .putFloat("zoomRatio", config.zoomRatio)
@@ -196,5 +198,21 @@ class WcmSettings(context: Context) {
             .putBoolean("printMeasureJob", config.printMeasureJob)
             .putBoolean("printFastReturn", config.printFastReturn)
             .apply()
+    }
+}
+
+/** Stufe der Haar-Erkennung bei der Freistellung (Einstellung «Haarmodell»). */
+enum class HairModelLevel(val key: String) {
+    /** Nur die Personen-Erkennung (ML Kit): am schnellsten, spart Leistung und Akku. */
+    NONE("none"),
+    /** Das bisherige Modell (MediaPipe «hair_segmenter», 0,8 MB). */
+    CURRENT("current"),
+    /** Besseres Modell: zusätzlich MediaPipe «selfie_multiclass» (16 MB, Haar-Klasse), beide Ergebnisse werden vereint. */
+    BETTER("better"),
+    /** Bestes Modell: MODNet (Portrait-Matting, 26 MB, weiche Alpha-Maske mit feinen Haaren) plus das jetzige Modell. */
+    BEST("modnet");
+
+    companion object {
+        fun fromKey(key: String?): HairModelLevel? = entries.firstOrNull { it.key == key }
     }
 }
