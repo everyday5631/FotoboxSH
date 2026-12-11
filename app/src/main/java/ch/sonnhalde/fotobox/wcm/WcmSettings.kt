@@ -38,7 +38,7 @@ data class WcmConfig(
     val showBuiltInBackgrounds: Boolean = true,
     /** Toene fuer Countdown, Ausloesen und fertiges Foto. */
     val soundsEnabled: Boolean = true,
-    /** Haarmodell bei der Freistellung: aus (nur Personen-Erkennung), das bisherige oder das beste (genauer, mehr Rechenzeit). */
+    /** Haarmodell bei der Freistellung: aus, bisheriges, besseres (MediaPipe multiclass) oder bestes (MODNet); genauer = mehr Rechenzeit. */
     val hairModelLevel: HairModelLevel = HairModelLevel.CURRENT,
     /** Countdown vor der Aufnahme in Sekunden. */
     val timerSeconds: Int = 3,
@@ -203,8 +203,10 @@ enum class HairModelLevel(val key: String) {
     NONE("none"),
     /** Das bisherige Modell (MediaPipe «hair_segmenter», 0,8 MB). */
     CURRENT("current"),
-    /** Bestes Modell: zusätzlich MediaPipe «selfie_multiclass» (16 MB, Haar-Klasse), beide Ergebnisse werden vereint. */
-    BEST("best");
+    /** Besseres Modell: zusätzlich MediaPipe «selfie_multiclass» (16 MB, Haar-Klasse), beide Ergebnisse werden vereint. */
+    BETTER("better"),
+    /** Bestes Modell: MODNet (Portrait-Matting, 26 MB, weiche Alpha-Maske mit feinen Haaren) plus das jetzige Modell. */
+    BEST("modnet");
 
     companion object {
         fun fromKey(key: String?): HairModelLevel? = entries.firstOrNull { it.key == key }

@@ -14,12 +14,14 @@ import kotlin.math.exp
  * Maske des Vorbildes bei Videos, hier immer 0), Ausgang [1, 512, 512, 2] mit Logits (0 = Hintergrund, 1 = Haar).
  * Es ergaenzt die Personen-Erkennung dort, wo diese Haare abschneidet.
  */
-internal class HairModel private constructor(private val interpreter: Interpreter, private val kind: Kind) {
+internal class HairModel private constructor(private val interpreter: Interpreter, val kind: Kind) {
 
     /** Welches Modell: [HAIR] = hair_segmenter (512 px, 2 Klassen), [MULTICLASS] = selfie_multiclass_256x256 (256 px, 6 Klassen, Klasse 1 = Haar). */
     enum class Kind(val asset: String, val size: Int, val inChannels: Int, val classes: Int) {
         HAIR("models/hair_segmenter.tflite", 512, 4, 2),
         MULTICLASS("models/selfie_multiclass_256x256.tflite", 256, 3, 6),
+        /** MODNet (Portrait-Matting, LiteRT-Umsetzung): Eingang [1,3,512,512] NCHW, RGB (x/255-0.5)/0.5; Ausgang [1,1,512,512] Alpha 0..1 (kein Haar-, sondern Personen-Alpha mit feinen Haaren). */
+        MODNET("models/modnet.tflite", 512, 3, 1),
     }
 
     /** Kantenlaenge der Ausgabe von [predict]. */
@@ -35,11 +37,16 @@ internal class HairModel private constructor(private val interpreter: Interprete
 
         val input = ByteBuffer.allocateDirect(n * n * kind.inChannels * 4).order(ByteOrder.nativeOrder())
         val fin = input.asFloatBuffer()
-        for (c in px) {
-            fin.put(((c shr 16) and 0xFF) / 255f)
-            fin.put(((c shr 8) and 0xFF) / 255f)
-            fin.put((c and 0xFF) / 255f)
-            if (kind.inChannels == 4) fin.put(0f)
+        if (kind == Kind.MODNET) {
+            // NCHW: erst alle R-, dann alle G-, dann alle B-Werte, normiert auf -1..1.
+            for (shift in intArrayOf(16, 8, 0)) for (c in px) fin.put((((c shr shift) and 0xFF) / 255f - 0.5f) / 0.5f)
+        } else {
+            for (c in px) {
+                fin.put(((c shr 16) and 0xFF) / 255f)
+                fin.put(((c shr 8) and 0xFF) / 255f)
+                fin.put((c and 0xFF) / 255f)
+                if (kind.inChannels == 4) fin.put(0f)
+            }
         }
         input.rewind()
 
@@ -48,6 +55,7 @@ internal class HairModel private constructor(private val interpreter: Interprete
         interpreter.run(input, output)
         output.rewind()
         val fout = output.asFloatBuffer()
+        if (kind == Kind.MODNET) return FloatArray(n * n) { fout.get(it).coerceIn(0f, 1f) }
         return FloatArray(n * n) { i ->
             // Softmax ueber alle Klassen (Logits); Haar = Klasse 1. Bei zwei Klassen gleich Sigmoid der Differenz.
             var max = Float.NEGATIVE_INFINITY

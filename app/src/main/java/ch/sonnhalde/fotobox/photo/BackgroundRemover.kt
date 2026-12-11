@@ -170,7 +170,8 @@ object BackgroundRemover {
         val kinds = when (hairLevel) {
             HairModelLevel.NONE -> emptyList()
             HairModelLevel.CURRENT -> listOf(HairModel.Kind.HAIR)
-            HairModelLevel.BEST -> listOf(HairModel.Kind.MULTICLASS, HairModel.Kind.HAIR)
+            HairModelLevel.BETTER -> listOf(HairModel.Kind.MULTICLASS, HairModel.Kind.HAIR)
+            HairModelLevel.BEST -> listOf(HairModel.Kind.MODNET, HairModel.Kind.HAIR)
         }
         // Nicht mehr gebrauchte Modelle freigeben (Speicher, Akku).
         models.keys.filter { it !in kinds }.forEach { models.remove(it)?.close() }
@@ -251,9 +252,12 @@ object BackgroundRemover {
             val t0 = System.currentTimeMillis()
             // Je Modell Haar-Wahrscheinlichkeit auf Erkennungsbild und Ausschnitt; mehrere Modelle werden mit max vereint.
             val hair = FloatArray(gw * gh)
+            // MODNet liefert ein weiches Personen-Alpha (kein reines Haar): es wird nicht verschaerft, sondern direkt (mit Tor) verwendet.
+            val alpha = FloatArray(gw * gh)
             for (model in loaded) {
+                val target = if (model.kind == HairModel.Kind.MODNET) alpha else hair
                 val h1 = MaskMath.resizeBilinear(model.predict(small), model.size, model.size, gw, gh)
-                for (i in hair.indices) hair[i] = maxOf(hair[i], h1[i])
+                for (i in target.indices) target[i] = maxOf(target[i], h1[i])
                 if (crop != null && region != null) {
                     val gx0 = region[0]
                     val gy0 = region[1]
@@ -262,7 +266,7 @@ object BackgroundRemover {
                     val fine = MaskMath.resizeBilinear(model.predict(crop), model.size, model.size, cw, ch)
                     for (y in 0 until ch) for (x in 0 until cw) {
                         val i = (gy0 + y) * gw + gx0 + x
-                        hair[i] = maxOf(hair[i], fine[y * cw + x])
+                        target[i] = maxOf(target[i], fine[y * cw + x])
                     }
                 }
             }
@@ -274,7 +278,7 @@ object BackgroundRemover {
             for (i in mask.indices) {
                 if (hair[i] > 0.5f) hairShare += 1.0
                 val gate = minOf(1f, near[i] * HAIR_GATE_GAIN)
-                val h = MaskMath.smoothstep(hair[i], HAIR_LOW, HAIR_HIGH) * gate
+                val h = maxOf(MaskMath.smoothstep(hair[i], HAIR_LOW, HAIR_HIGH), alpha[i]) * gate
                 if (h > mask[i]) {
                     added += h - mask[i]
                     mask[i] = h
