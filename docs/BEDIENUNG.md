@@ -88,7 +88,7 @@ und **Löschen** (PIN). **Alle löschen** fragt zuerst nach (mit Häkchen «Down
 **Als ZIP exportieren** sichert die wartenden Fotos nach «Downloads/Fotobox», **Leeren …** verwirft sie (mit Rückfrage). **Löschregel:** wartende Fotos werden nach 1, 3, 7 (Standard), 30 Tagen oder nie gelöscht.
 Am Reiter steht die Anzahl in Klammern. Ein gesendetes Foto steht im Verlauf danach als «hochgeladen» mit neuem Link.
 
-**Upload und QR-Code ausschalten:** Ganz oben im Abschnitt «Upload-Ziel für QR-Code» der Schalter «Upload und QR-Code verwenden» (Standard an). Aus: kein Hochladen, kein QR-Code (das Ergebnis zeigt nur die Druck-Version), keine Warteschlange, kein «Erneut hochladen». Foto, Druck und Verlauf laufen weiter.
+**Upload und QR-Code ausschalten:** Ganz oben im Abschnitt «Upload-Ziel für QR-Code» der Schalter «Upload und QR-Code verwenden» (Standard an). Aus: kein Hochladen, kein QR-Code (das Ergebnis zeigt nur die Druck-Version), keine automatische Warteschlange. Von Hand geht es im Entwicklermodus trotzdem: «Hochladen» bei einem Foto im Reiter «Fotos» und «Jetzt senden» in der Warteschlange (Ziel und Zugang müssen eingerichtet sein). Foto, Druck und Verlauf laufen weiter.
 
 ### Reiter «WLAN»
 

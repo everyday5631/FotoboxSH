@@ -755,8 +755,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reuploadEntry(id: String) {
         val config = _state.value.config
-        if (!config.uploadEnabled) { _state.update { it.copy(message = "Der Upload ist ausgeschaltet (Reiter «QR & Upload»).") }; return }
-        if (!uploadConfigured(config)) { _state.update { it.copy(message = "Upload ist nicht eingerichtet.") }; return }
+        // Von Hand auch bei ausgeschaltetem Upload erlaubt (nur der automatische Ablauf fuer Gaeste ist aus).
+        if (!uploadConfigured(config)) { _state.update { it.copy(message = "Upload ist nicht eingerichtet (Reiter «QR & Upload»).") }; return }
         viewModelScope.launch {
             _state.update { it.copy(message = "Foto wird hochgeladen …") }
             val jpeg = withContext(Dispatchers.IO) { history.digitalFile(id).takeIf { it.exists() }?.readBytes() }
@@ -792,7 +792,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun exportHistoryZip(ids: List<String>, content: String) {
         if (ids.isEmpty()) { _state.update { it.copy(message = "Keine Fotos zum Exportieren.") }; return }
         viewModelScope.launch {
-            _state.update { it.copy(message = "ZIP wird geschrieben … (${ids.size} Fotos)") }
+            _state.update { it.copy(message = "ZIP-Export läuft … (${ids.size} Fotos), bitte kurz warten.") }
             val result = withContext(Dispatchers.IO) {
                 runCatching { history.exportZip(ids, print = content != "digital", digital = content != "print") }
             }
@@ -869,7 +869,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Sendet die wartenden Fotos der Reihe nach; beim ersten Fehler Schluss (kein Internet), der Rest bleibt liegen. */
     private suspend fun sendQueue(manual: Boolean) {
         val config = _state.value.config
-        if (!config.uploadEnabled) { if (manual) _state.update { it.copy(message = "Der Upload ist ausgeschaltet (Reiter «QR & Upload»).") }; return }
+        if (!config.uploadEnabled && !manual) return
         if (!uploadConfigured(config)) { if (manual) _state.update { it.copy(message = "Upload ist nicht eingerichtet.") }; return }
         if (!queueLock.tryLock()) { if (manual) _state.update { it.copy(message = "Die Warteschlange wird gerade gesendet.") }; return }
         try {

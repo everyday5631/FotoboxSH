@@ -214,7 +214,8 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 SonnButton("Erneut drucken", primary = true, onClick = { actions.onReprint(e.id, copies); onClose() })
                 Text("Bei einem Fehler wird bis zu zweimal mit je 1 Abzug neu versucht.", color = Sonn.Stone, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (uploadEnabled) SonnButton("Erneut hochladen", primary = false, onClick = { actions.onReupload(e.id); onClose() })
+                    // Auch bei ausgeschaltetem Upload von Hand moeglich (Entwicklermodus, Wunsch 11.12.); Gaeste sehen davon nichts.
+                    SonnButton(if (uploadEnabled) "Erneut hochladen" else "Hochladen (Upload ist aus)", primary = false, onClick = { actions.onReupload(e.id); onClose() })
                     SonnButton("Exportieren", primary = false, onClick = { actions.onExportEntry(e.id); onClose() })
                 }
                 SonnButton("Löschen …", primary = false, onClick = { askPin { actions.onDeleteEntry(e.id); onClose() } })

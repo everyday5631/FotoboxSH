@@ -130,11 +130,12 @@ fun SetupScreen(state: UiState, actions: Actions) {
             Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
         }
 
+        // Meldung fest oben (nicht im Scrollbereich), damit sie auch nach unten gescrollt sofort auffaellt, mit Schliessen-Symbol.
+        state.message?.let { Notice(it, onDismiss = actions.onDismissMessage) }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            state.message?.let { Notice(it) }
             when (tab) {
                 SetupTab.System -> SystemTab(state, actions)
                 SetupTab.Printer -> {
@@ -274,10 +275,11 @@ private fun UploadSection(state: UiState, actions: Actions) {
         if (!cfg.uploadEnabled) {
             Text(
                 "Aus: Nach dem Foto wird nichts hochgeladen, das Ergebnis zeigt nur die Druck-Version ohne QR-Code, und es kommen keine Fotos " +
-                    "in die Upload-Warteschlange. Foto, Druck und Verlauf laufen wie gewohnt. Schon wartende Fotos werden nicht gesendet.",
+                    "in die Upload-Warteschlange. Foto, Druck und Verlauf laufen wie gewohnt. Schon wartende Fotos werden nicht automatisch gesendet. " +
+                    "Von Hand lässt sich trotzdem hochladen: im Reiter «Fotos» bei einem Foto «Hochladen» (Ziel und Zugang unten müssen eingerichtet sein) " +
+                    "oder in der Warteschlange «Jetzt senden».",
                 color = Sonn.Stone, fontSize = 12.sp,
             )
-            return@Column
         }
         ChoiceRow("Ziel", listOf("SharePoint (Power Automate)" to "flow", "Nextcloud" to "nextcloud"), cfg.uploadTarget) {
             actions.onConfigQuiet(cfg.copy(uploadTarget = it))
@@ -461,7 +463,7 @@ private fun QueueSection(state: UiState, actions: Actions) {
             "Ältere wartende Fotos werden gelöscht, ohne je hochgeladen worden zu sein. Das Foto bleibt davon unabhängig im Verlauf (Reiter «Fotos»), solange es dort aufbewahrt wird.",
             color = Sonn.Stone, fontSize = 12.sp,
         )
-        if (!cfg.uploadEnabled) Text("Der Upload ist ausgeschaltet: wartende Fotos werden nicht gesendet.", color = Sonn.Error, fontSize = 13.sp)
+        if (!cfg.uploadEnabled) Text("Der Upload ist ausgeschaltet: wartende Fotos werden nicht automatisch gesendet («Jetzt senden» geht von Hand).", color = Sonn.Error, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SonnButton("Jetzt senden", primary = true, enabled = state.queueCount > 0, onClick = actions.onRetryQueue)
             SonnButton("Als ZIP exportieren", primary = false, enabled = state.queueCount > 0, onClick = actions.onExportQueue)
