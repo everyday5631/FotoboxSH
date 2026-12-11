@@ -16,7 +16,7 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
    (digitale Version mit QR-Code links, Druck-Version mit «DRUCKEN» rechts, Haken = fertig). Nach einstellbaren 90 s ohne Eingabe zurück zum Start (pausiert beim Drucken).
    Beenden: langer Druck auf Logo/Banner, dann PIN (Standard `1234`).
 3. Pro Foto entstehen zwei Bilder (`photo/PhotoComposer`): **Druck-Version** 3:2 mit Banner (Logo mittig, Text links/rechts je max. 28 Zeichen, Farbe, Transparenz, eigenes Logo; `BannerStyle`)
-   und **digitale Version** (Originalformat, Banner optional ein/aus). Hochgeladen wird die digitale, gedruckt die Druck-Version.
+   und **digitale Version** (seit Paket 2 ebenfalls 3:2, 900 x 600, mittig zugeschnitten, Banner im Bild, optional ein/aus; früher Kamera-Originalformat 4:3 mit angehängtem Banner). Hochgeladen wird die digitale, gedruckt die Druck-Version.
 
 ## Pakete
 
@@ -80,7 +80,7 @@ Stand: erstes Release `v0.1.36` (Commit `16df1e6`), getestet auf Xiaomi-Tablet m
 3. Konfiguration exportieren/importieren (zweites Tablet): später; **zurückgestellt** (Geheimnisse beachten, siehe oben).
 4. Zugangsdaten sicher ablegen (Nextcloud, später Power Automate): **vor dem Einsatz zu klären**.
 5. Fische-Bild als Standard-Hintergrund (`start_background.jpg`), Datei steht noch aus.
-6. Warteschlange automatisch senden, sobald Internet da ist: **bewusst offen gelassen**.
+6. Warteschlange automatisch senden, sobald Internet da ist: **gebaut in Paket 2** (11.12., Prüfung alle 2 Minuten, `MainViewModel.autoSendQueue`).
 7. Version 1.0 ausweisen, README für Dritte: **bewusst offen gelassen**.
 8. Banner (PR #8) und Foto-Hintergrund/Icon (PR #11) auf dem Tablet testen. Stand 27.11.2026 (Build 0.1.99): Banner mit Text links/rechts und eigenem Logo,
    Icon und Foto-Hintergrund laufen (Qualität der Freistellung mässig, Verbesserung offen: Schwellen, Maskenrand, ggf. anderes Modell; erst mit echten Personen testen).

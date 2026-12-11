@@ -69,18 +69,26 @@ Live-Vorschau (4:3). **Frontkamera** / **Rückkamera**, Schieberegler **Belichtu
    «Ausrichtung» (Automatisch / Quer / Hoch / Nicht senden), «Bild drehen» (0°/90°/180°/270°), **Testdruck (Foto mit Banner)**.
    Hinweis in der App: Gäste können bis zu 3 Abzüge drucken. «Druckformat» bietet «Automatisch (4x6)», `QW410-4x4` und `QW410-4x6`. Im Screenshot sind Einpassen, Quer und 90° gewählt (Werte dieses Tablets, keine allgemeine Empfehlung).
 
-### Reiter «Fotos» (Foto-Verlauf; noch nicht auf dem Tablet getestet, kein Screenshot)
+### Reiter «Fotos» (Foto-Verlauf; Paket 2 vom 11.12. noch nicht auf dem Tablet getestet, kein Screenshot)
 
-Die letzten Fotos (Standard 6, höchstens 24 Stunden; beides einstellbar) mit Vorschaubild, Uhrzeit sowie Status von Druck und Download. Ein Tippen öffnet die Grossansicht mit
+Die letzten Fotos (Standard 6, höchstens 24 Stunden; beides einstellbar, bei der Anzahl auch **Alle**, bei der Aufbewahrung auch **unbegrenzt**) mit Vorschaubild, Uhrzeit sowie Status von Druck und Download. Ein Tippen öffnet die Grossansicht mit
 **Erneut drucken** (1–3 Abzüge; bei einem Fehler bis zu zweimal neu versucht, je mit 1 Abzug), **Erneut hochladen** (zeigt den neuen QR-Code), **Exportieren** (Dateien im Ordner «Downloads/Fotobox»)
 und **Löschen** (PIN). **Alle löschen** fragt zuerst nach (mit Häkchen «Download-Links in Nextcloud gleichzeitig widerrufen», standardmässig an; die Fotodateien in Nextcloud bleiben immer) und verlangt die PIN. Schlägt ein Druck fehl, steht am Reiter «(!)». Gäste sehen diese Liste nie.
 
-### Reiter «Warteschlange»
+**ZIP-Export:** Vor jedem Foto steht ein Häkchen. **Alle als ZIP exportieren** oder **Auswahl als ZIP** schreibt eine Datei `fotobox-verlauf-<Datum>.zip` in «Downloads/Fotobox» (Inhalt wählbar: Druck und digital, nur Druck, nur digital; Dateien `<ID>-druck.jpg` und `<ID>-digital.jpg`). Kein PIN nötig, wie beim Einzelexport.
+
+**Speicher:** Unter den Einstellungen steht, wie viel der Verlauf und die wartenden Uploads belegen, wie viel auf dem Tablet frei ist und wie viel Arbeitsspeicher die App braucht. Bei «Alle» oder «unbegrenzt» füllt sich der Speicher; unter 300 MB freiem Platz löscht die App die ältesten Fotos selbst (die neuesten 3 und wartende Druckaufträge bleiben).
+
+### Reiter «QR & Upload»: Upload-Warteschlange
 
 ![Setup Warteschlange](bilder/setup-warteschlange.jpg)
 
-«Wartende Fotos: N» (grün bei 0, sonst rot). Nicht hochgeladene Fotos warten hier. **Jetzt senden** versucht den Upload erneut,
-**Warteschlange leeren** verwirft die wartenden Fotos. Am Reiter steht die Anzahl in Klammern.
+«Wartende Fotos: N» (grün bei 0, sonst rot, mit Platzbedarf und Alter des ältesten). Nicht hochgeladene Fotos warten hier und werden **automatisch gesendet**, sobald das Internet da ist
+(Prüfung alle 2 Minuten, nicht während der Aufnahme oder des Druckens; Schalter «Automatisch senden»). **Jetzt senden** versucht es sofort,
+**Als ZIP exportieren** sichert die wartenden Fotos nach «Downloads/Fotobox», **Leeren …** verwirft sie (mit Rückfrage). **Löschregel:** wartende Fotos werden nach 1, 3, 7 (Standard), 30 Tagen oder nie gelöscht.
+Am Reiter steht die Anzahl in Klammern. Ein gesendetes Foto steht im Verlauf danach als «hochgeladen» mit neuem Link.
+
+**Upload und QR-Code ausschalten:** Ganz oben im Abschnitt «Upload-Ziel für QR-Code» der Schalter «Upload und QR-Code verwenden» (Standard an). Aus: kein Hochladen, kein QR-Code (das Ergebnis zeigt nur die Druck-Version), keine Warteschlange, kein «Erneut hochladen». Foto, Druck und Verlauf laufen weiter.
 
 ### Reiter «WLAN»
 
@@ -107,7 +115,7 @@ Hinweis zum Netz, der Knopf **Android-WLAN-Einstellungen öffnen**, darunter der
    ![Ergebnis](bilder/ergebnis.jpg)
 
   
-   - Links bzw. oben **DIGITALE VERSION** mit QR-Code und «ZUM HERUNTERLADEN SCANNEN». Während des Uploads «QR-Code wird erstellt …».
+   - (Nur bei eingeschaltetem Upload.) Links bzw. oben **DIGITALE VERSION** mit QR-Code und «ZUM HERUNTERLADEN SCANNEN». Während des Uploads «QR-Code wird erstellt …».
      Schlägt es fehl: Hinweis «Der Download-Link konnte nicht erstellt werden …» und **Nochmals versuchen** (das Foto wartet zusätzlich in der Warteschlange).
    - Rechts bzw. unten **DRUCK-VERSION** mit **−** / **+** (Anzahl Abzüge, 1–3) und **DRUCKEN**. Danach der Fortschritt, bei Erfolg
      «Ihr Foto wird gedruckt.». Bei Fehler «Drucken nicht möglich …» und der Ausweg **Über Android-Druckdialog drucken**.

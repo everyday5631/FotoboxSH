@@ -91,6 +91,7 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
     // Tonrueckmeldung nur bei Druckfehler; der «Fertig»-Ton beim Wechsel zum Ergebnis entfaellt (Rueckmeldung 11.12.).
     LaunchedEffect(state.print) { if (state.config.soundsEnabled && state.print is PrintState.Failed) Sounds.play(context, Sounds.Kind.Error) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val uploadOn = state.config.uploadEnabled
 
     // Bild eines Blocks: im Querformat (fit) bekommt es nur den Platz, der neben QR-Code bzw. Druckknopf bleibt,
     // und wird massstabsgetreu verkleinert, damit nichts gescrollt werden muss; sonst volle Breite.
@@ -169,15 +170,18 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
-                    digitalBlock(Modifier.weight(1f).fillMaxHeight(), fit = true)
+                    // Upload aus (Traktandum 36): kein QR-Code, nur die Druck-Version, in der Mitte.
+                    if (uploadOn) digitalBlock(Modifier.weight(1f).fillMaxHeight(), fit = true)
+                    else Box(Modifier.weight(0.25f))
                     printBlock(Modifier.weight(1f).fillMaxHeight(), fit = true)
+                    if (!uploadOn) Box(Modifier.weight(0.25f))
                 }
             } else {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
-                    digitalBlock(Modifier.fillMaxWidth())
+                    if (uploadOn) digitalBlock(Modifier.fillMaxWidth())
                     printBlock(Modifier.fillMaxWidth())
                 }
             }

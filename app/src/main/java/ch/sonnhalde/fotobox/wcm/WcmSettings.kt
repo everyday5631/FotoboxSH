@@ -71,10 +71,16 @@ data class WcmConfig(
     val startButton: String = "jetzt starten",
     /** Zeit ohne Eingabe auf dem Ergebnis-Bildschirm, nach der es zurueck zum Start geht (pausiert waehrend des Druckens). */
     val resultTimeoutSeconds: Int = 90,
-    /** Foto-Verlauf: so viele Fotos bleiben auf dem Tablet ... */
+    /** Foto-Verlauf: so viele Fotos bleiben auf dem Tablet (0 = «Alle», keine Anzahlgrenze; Traktandum 38) ... */
     val historyCount: Int = 6,
-    /** ... hoechstens so viele Stunden (aelteres wird geloescht). */
+    /** ... hoechstens so viele Stunden (aelteres wird geloescht; 0 = unbegrenzt). */
     val historyHours: Int = 24,
+    /** Upload samt QR-Code insgesamt ein (Traktandum 36); aus = kein Hochladen, kein QR-Code, keine Warteschlange. */
+    val uploadEnabled: Boolean = true,
+    /** Wartende Uploads automatisch senden, sobald das Internet wieder da ist (Traktandum 7). */
+    val queueAutoSend: Boolean = true,
+    /** Wartende Uploads hoechstens so viele Tage aufbewahren (0 = unbegrenzt; Traktandum 19). */
+    val queueDays: Int = 7,
     /** Messung (Traktandum 40): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
     val printMeasureJob: Boolean = false,
 ) {
@@ -130,8 +136,11 @@ class WcmSettings(context: Context) {
         startTitle = prefs.getString("startTitle", WcmConfig().startTitle).orEmpty(),
         startButton = prefs.getString("startButton", WcmConfig().startButton).orEmpty(),
         resultTimeoutSeconds = prefs.getInt("resultTimeoutSeconds", 90).coerceIn(20, 600),
-        historyCount = prefs.getInt("historyCount", 6).coerceIn(1, 50),
-        historyHours = prefs.getInt("historyHours", 24).coerceIn(1, 720),
+        historyCount = prefs.getInt("historyCount", 6).coerceIn(0, 500),
+        historyHours = prefs.getInt("historyHours", 24).coerceIn(0, 720),
+        uploadEnabled = prefs.getBoolean("uploadEnabled", true),
+        queueAutoSend = prefs.getBoolean("queueAutoSend", true),
+        queueDays = prefs.getInt("queueDays", 7).coerceIn(0, 365),
         printMeasureJob = prefs.getBoolean("printMeasureJob", false),
     )
 
@@ -176,8 +185,11 @@ class WcmSettings(context: Context) {
             .putString("startTitle", Graphemes.take(config.startTitle, 60))
             .putString("startButton", Graphemes.take(config.startButton, 24))
             .putInt("resultTimeoutSeconds", config.resultTimeoutSeconds.coerceIn(20, 600))
-            .putInt("historyCount", config.historyCount.coerceIn(1, 50))
-            .putInt("historyHours", config.historyHours.coerceIn(1, 720))
+            .putInt("historyCount", config.historyCount.coerceIn(0, 500))
+            .putInt("historyHours", config.historyHours.coerceIn(0, 720))
+            .putBoolean("uploadEnabled", config.uploadEnabled)
+            .putBoolean("queueAutoSend", config.queueAutoSend)
+            .putInt("queueDays", config.queueDays.coerceIn(0, 365))
             .putBoolean("printMeasureJob", config.printMeasureJob)
             .apply()
     }

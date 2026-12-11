@@ -55,31 +55,71 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
     val cfg = state.config
     // Beim Oeffnen und nach Aenderung der Grenzen: aufraeumen und neu einlesen.
     LaunchedEffect(cfg.historyCount, cfg.historyHours) { actions.onRefreshHistory() }
+    LaunchedEffect(Unit) { actions.onRefreshQueue() }
 
     var openId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var revokeLinks by remember { mutableStateOf(true) }
     var pinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var zipContent by remember { mutableStateOf("both") }
+    // Nur Fotos, die es noch gibt (nach dem Aufraeumen oder Loeschen).
+    val chosen = state.history.map { it.id }.filter { it in selected }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("Fotos", "Foto-Verlauf")
+        val countText = if (cfg.historyCount == 0) "Alle Fotos" else "Die letzten ${cfg.historyCount} Fotos"
+        val hoursText = if (cfg.historyHours == 0) "ohne Zeitlimit" else "höchstens ${cfg.historyHours} Stunden"
         Text(
-            "Die letzten ${cfg.historyCount} Fotos (Druck- und digitale Version) bleiben höchstens ${cfg.historyHours} Stunden auf dem Tablet, " +
+            "$countText (Druck- und digitale Version) bleiben $hoursText auf dem Tablet, " +
                 "damit ein Foto bei einem Druckfehler oder nach dem Zeitlimit noch einmal gedruckt oder hochgeladen werden kann. " +
-                "Ist die Anzahl erreicht, wird mit jedem neuen Foto das älteste gelöscht. Gäste sehen diese Liste nicht.",
+                (if (cfg.historyCount == 0) "Bei «Alle» gilt keine Anzahlgrenze, nur die Aufbewahrung. " else "Ist die Anzahl erreicht, wird mit jedem neuen Foto das älteste gelöscht. ") +
+                "Gäste sehen diese Liste nicht.",
             color = Sonn.Stone, fontSize = 13.sp,
         )
-        ChoiceRow("Anzahl Fotos im Verlauf", listOf(3, 6, 10, 20).map { "$it" to it }, cfg.historyCount) { actions.onConfigQuiet(cfg.copy(historyCount = it)) }
-        ChoiceRow("Aufbewahrung in Stunden", listOf(6, 12, 24, 48, 72).map { "$it h" to it }, cfg.historyHours) { actions.onConfigQuiet(cfg.copy(historyHours = it)) }
+        ChoiceRow("Anzahl Fotos im Verlauf", listOf("3" to 3, "6" to 6, "10" to 10, "20" to 20, "Alle" to 0), cfg.historyCount) { actions.onConfigQuiet(cfg.copy(historyCount = it)) }
+        ChoiceRow("Aufbewahrung in Stunden", listOf("6 h" to 6, "12 h" to 12, "24 h" to 24, "48 h" to 48, "72 h" to 72, "unbegrenzt" to 0), cfg.historyHours) { actions.onConfigQuiet(cfg.copy(historyHours = it)) }
+        // Speicher (Traktandum 5): messen statt raten.
+        val rt = Runtime.getRuntime()
+        val heapUsed = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val heapMax = rt.maxMemory() / (1024 * 1024)
+        val low = state.freeBytes in 0 until PhotoHistory.MIN_FREE_BYTES
+        Text(
+            "Speicher: Verlauf ${formatBytes(state.historyBytes)} (${state.history.size} Fotos), wartende Uploads ${formatBytes(state.queueBytes)}, " +
+                "frei auf dem Tablet ${formatBytes(state.freeBytes)}. Arbeitsspeicher der App: $heapUsed von $heapMax MB.",
+            color = if (low) Sonn.Error else Sonn.Stone, fontSize = 12.sp,
+        )
+        if (cfg.historyCount == 0 || cfg.historyHours == 0) {
+            Text(
+                "Ohne Grenze füllt sich der Speicher. Wird der freie Platz kleiner als ${formatBytes(PhotoHistory.MIN_FREE_BYTES)}, löscht die App von sich aus " +
+                    "die ältesten Fotos (die neuesten ${PhotoHistory.KEEP_WHEN_FULL} und wartende Druckaufträge bleiben). Vorher am besten als ZIP sichern.",
+                color = Sonn.Stone, fontSize = 12.sp,
+            )
+        }
 
         if (state.history.isEmpty()) Text("Noch keine Fotos im Verlauf.", color = Sonn.Stone)
-        for (e in state.history) HistoryRow(e, store) { openId = e.id }
+        if (state.history.isNotEmpty()) {
+            ChoiceRow("ZIP-Export enthält", listOf("Druck und digital" to "both", "nur Druck" to "print", "nur digital" to "digital"), zipContent) { zipContent = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SonnButton("Alle als ZIP exportieren", primary = true, onClick = { actions.onExportZip(state.history.map { it.id }, zipContent) })
+                SonnButton("Auswahl als ZIP (${chosen.size})", primary = false, enabled = chosen.isNotEmpty(), onClick = { actions.onExportZip(chosen, zipContent) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SonnButton("Alle auswählen", primary = false, onClick = { selected = state.history.map { it.id }.toSet() })
+                SonnButton("Auswahl aufheben", primary = false, enabled = chosen.isNotEmpty(), onClick = { selected = emptySet() })
+            }
+            Text("Die ZIP-Datei liegt danach im Ordner «Downloads/Fotobox» (Dateimanager oder per USB).", color = Sonn.Stone, fontSize = 12.sp)
+        }
+        for (e in state.history) HistoryRow(
+            e, store, showUpload = cfg.uploadEnabled || e.uploadUrl.isNotBlank(),
+            checked = e.id in selected, onCheck = { on -> selected = if (on) selected + e.id else selected - e.id },
+        ) { openId = e.id }
         if (state.history.isNotEmpty()) SonnButton("Alle löschen …", primary = false, onClick = { confirmClear = true })
     }
 
     val open = state.history.firstOrNull { it.id == openId }
     if (open != null) {
-        HistoryDetail(open, store, actions, onClose = { openId = null }, askPin = { pinAction = it })
+        HistoryDetail(open, store, actions, uploadEnabled = cfg.uploadEnabled, onClose = { openId = null }, askPin = { pinAction = it })
     }
 
     if (confirmClear) {
@@ -116,12 +156,13 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
 }
 
 @Composable
-private fun HistoryRow(e: HistoryEntry, store: PhotoHistory, onClick: () -> Unit) {
+private fun HistoryRow(e: HistoryEntry, store: PhotoHistory, showUpload: Boolean, checked: Boolean, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
     val thumb = remember(e.id) { store.thumbnail(e.id) }
     Row(
         Modifier.fillMaxWidth().border(1.dp, Sonn.Line, MaterialShape).background(Sonn.Surface).clickable(onClick = onClick).padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        Checkbox(checked = checked, onCheckedChange = onCheck)
         Box(Modifier.size(width = 120.dp, height = 80.dp).clip(MaterialShape).background(Sonn.Line)) {
             if (thumb != null) Image(thumb.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
@@ -129,15 +170,17 @@ private fun HistoryRow(e: HistoryEntry, store: PhotoHistory, onClick: () -> Unit
             Text(timeText(e.createdAt), fontWeight = FontWeight.Bold)
             val (printColor, printText) = printLabel(e)
             Text(printText, color = printColor, fontSize = 14.sp)
-            val (uploadColor, uploadText) = uploadLabel(e)
-            Text(uploadText, color = uploadColor, fontSize = 14.sp)
+            if (showUpload) {
+                val (uploadColor, uploadText) = uploadLabel(e)
+                Text(uploadText, color = uploadColor, fontSize = 14.sp)
+            }
         }
         Text("›", color = Sonn.Stone, fontSize = 24.sp)
     }
 }
 
 @Composable
-private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions, onClose: () -> Unit, askPin: (() -> Unit) -> Unit) {
+private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions, uploadEnabled: Boolean, onClose: () -> Unit, askPin: (() -> Unit) -> Unit) {
     val big = remember(e.id) { store.image(e.id, 1400) }
     var copies by remember(e.id) { mutableIntStateOf(1) }
     AlertDialog(
@@ -151,8 +194,10 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 Text("Druck: $printText", color = printColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (e.printDetail.isNotBlank()) Text(e.printDetail, color = Sonn.Stone, fontSize = 12.sp)
                 if (e.printTimings.isNotBlank()) Text("Druckzeiten (Sekunden):\n" + e.printTimings, color = Sonn.Stone, fontSize = 11.sp)
-                val (uploadColor, uploadText) = uploadLabel(e)
-                Text("Download: $uploadText", color = uploadColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (uploadEnabled || e.uploadUrl.isNotBlank()) {
+                    val (uploadColor, uploadText) = uploadLabel(e)
+                    Text("Download: $uploadText", color = uploadColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
                 if (e.uploadUrl.isNotBlank()) {
                     val qr = remember(e.uploadUrl) { QrCode.generate(e.uploadUrl, 400) }
                     Box(Modifier.border(1.dp, Sonn.Line, MaterialShape).background(Color.White).padding(8.dp)) {
@@ -169,7 +214,7 @@ private fun HistoryDetail(e: HistoryEntry, store: PhotoHistory, actions: Actions
                 SonnButton("Erneut drucken", primary = true, onClick = { actions.onReprint(e.id, copies); onClose() })
                 Text("Bei einem Fehler wird bis zu zweimal mit je 1 Abzug neu versucht.", color = Sonn.Stone, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SonnButton("Erneut hochladen", primary = false, onClick = { actions.onReupload(e.id); onClose() })
+                    if (uploadEnabled) SonnButton("Erneut hochladen", primary = false, onClick = { actions.onReupload(e.id); onClose() })
                     SonnButton("Exportieren", primary = false, onClick = { actions.onExportEntry(e.id); onClose() })
                 }
                 SonnButton("Löschen …", primary = false, onClick = { askPin { actions.onDeleteEntry(e.id); onClose() } })
@@ -189,6 +234,7 @@ private fun printLabel(e: HistoryEntry): Pair<Color, String> = when (e.printStat
 private fun uploadLabel(e: HistoryEntry): Pair<Color, String> = when (e.uploadStatus) {
     "done" -> Sonn.Ok to "hochgeladen"
     "failed" -> Sonn.Error to "Upload fehlgeschlagen"
+    "off" -> Sonn.Stone to "ohne Upload (ausgeschaltet)"
     else -> Sonn.Stone to "Upload offen"
 }
 

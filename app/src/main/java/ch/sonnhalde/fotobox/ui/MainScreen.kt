@@ -99,12 +99,16 @@ class Actions(
     val onTestUpload: () -> Unit,
     val onRetryQueue: () -> Unit,
     val onClearQueue: () -> Unit,
+    val onExportQueue: () -> Unit,
+    val onRefreshQueue: () -> Unit,
     val onSetPin: (String) -> Unit,
     /** Foto-Verlauf (Setup, Reiter «Fotos»). */
     val onRefreshHistory: () -> Unit,
     val onReprint: (String, Int) -> Unit,
     val onReupload: (String) -> Unit,
     val onExportEntry: (String) -> Unit,
+    /** Mehrere Fotos als ZIP exportieren: Verlauf-IDs und Inhalt («both», «print», «digital»). */
+    val onExportZip: (List<String>, String) -> Unit,
     val onDeleteEntry: (String) -> Unit,
     val onClearHistory: (revokeLinks: Boolean) -> Unit,
 )
