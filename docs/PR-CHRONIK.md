@@ -31,7 +31,7 @@ Patchnotes vom 27.11.: `docs/PATCHNOTES-2026-11-27.md`. Gerätefakten und Entsch
 | 02.12.2026 | #27, #28, #29 |
 | 03.12.2026 | #30, #31 |
 | 10.12.2026 | #32 bis #39 (Traktanden-Tag mit Paketen) |
-| 11.12.2026 | #40, #42, #43, #44, #53 (gemergt), #41 und #52 (offen), Paket 3 (Drucker-Betrieb, siehe Ende von Abschnitt 2) |
+| 11.12.2026 | #40, #42, #43, #44, #53 (gemergt), #41, #52 und #56 (offen), Paket 3 (Drucker-Betrieb, siehe Ende von Abschnitt 2) |
 
 Hinweis: Die Daten sind die Erstellungsdaten der PRs. Der Inhalt kann auf älteren Zweigen entstanden sein.
 
@@ -302,6 +302,13 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 **Paket 3: Drucker-Betrieb** (Entwurf-PR, 11.12., Zweig `claude/project-thread-pnklgs`; Nummer steht im PR)
 - Traktanden 20, 40, 45, 13. Drucker pausieren und freigeben (mit Statusprüfung, Gast sieht nichts), Doppeldruck-Schutz bei ungewisser Auftragsannahme (Issue #46), gemerkte Warteschlange, Schalter «schnelle Rückkehr» (Standard aus), Dauertest ohne Papier. Kabel (45) bewusst nicht gebaut.
 - Test: gebaut (Build in Actions), **auf dem Tablet ungetestet**. Papiersparende Testliste in `docs/TRAKTANDEN.md`, «Details X». Zugleich dieser Chronik-Nachtrag zu #40 bis #53.
+
+
+**#56: Haarmodell mit Stufenwahl (Traktandum 42, Paket 6)** (**offen**, Entwurf, 11.12., Zweig `claude/project-thread-vhji6r`)
+- Setup, Reiter «System»: vier Stufen statt des Schalters «Haarmodell verwenden»: **Kein Modell**, **Basis-Modell** (bisheriges `hair_segmenter`, Standard), **Erweitertes Modell** (zusätzlich MediaPipe `selfie_multiclass_256x256`, 16 MB) und **Premium-Modell** (MODNet, 26 MB, Portrait-Matting, plus Basis). Ein alter Schalterwert wird einmalig übernommen; nicht gebrauchte Modelle werden freigegeben. Namen nach Wunsch von Müller Urs (11.12.): «Jetziges Modell» passte nicht mehr, wenn es nicht das aktuelle ist.
+- BiRefNet lite bewusst nicht gebaut (nur ONNX mit 114/224 MB, Laden plus erstes Bild über 2 Minuten auf dem Cloud-Rechner, abgebrochen). Begründung und Modellvergleich: `docs/HAARMODELL.md`, `docs/TRAKTANDEN.md` «Details Z».
+- Modelle als Assets (+41,8 MB im Repository); APK-Zuwachs und Laufzeit auf dem Tablet **nicht gemessen**.
+- Test: Build grün. **Tablet** (Müller Urs, 11.12.): Stufen ausprobiert, Premium-Modell «braucht lang, aber wirklich gut», deutlicher Unterschied, vor allem blonde Haare auf hellem Hintergrund. Gruppenfotos nicht getestet.
 
 ---
 
