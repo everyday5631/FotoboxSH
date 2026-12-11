@@ -82,7 +82,7 @@ class PhotoHistory(context: Context) {
      * Entfernt, was ueber die Anzahl hinaus ist oder aelter als [maxAgeHours] (0 = kein Alterslimit). Wartende und
      * laufende Druckauftraege bleiben. Verwaiste Ordner ohne Status (abgebrochenes Speichern) werden aufgeraeumt.
      */
-    fun prune(maxCount: Int, maxAgeHours: Int) = synchronized(lock) {
+    fun prune(maxCount: Int, maxAgeHours: Int, minFreeBytes: Long = MIN_FREE_BYTES) = synchronized(lock) {
         val now = System.currentTimeMillis()
         dir.listFiles().orEmpty().filter { it.isDirectory && !File(it, "status.json").exists() && now - it.lastModified() > 5 * 60_000L }
             .forEach { it.deleteRecursively() }
@@ -92,6 +92,34 @@ class PhotoHistory(context: Context) {
             val tooOld = maxAgeHours > 0 && now - e.createdAt > maxAgeHours * 3_600_000L
             if (!busy && (tooMany || tooOld)) File(dir, e.id).deleteRecursively()
         }
+        // Speicherschutz (Traktandum 5): wird der Platz auf dem Tablet knapp, faellt das aelteste Foto weg, auch bei «Alle» und
+        // «unbegrenzt». Die neuesten [KEEP_WHEN_FULL] Fotos bleiben immer.
+        val rest = list().filter { it.printStatus != "pending" && it.printStatus != "printing" }
+        for (e in rest.drop(KEEP_WHEN_FULL).reversed()) {
+            if (dir.usableSpace >= minFreeBytes) break
+            File(dir, e.id).deleteRecursively()
+        }
+    }
+
+    /** Platz, den der Verlauf auf dem Tablet belegt (Bytes). */
+    fun sizeBytes(): Long = synchronized(lock) { dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+
+    /** Freier Platz auf dem internen Speicher (Bytes). */
+    fun freeBytes(): Long = dir.usableSpace
+
+    /**
+     * Mehrere Fotos in einer ZIP-Datei nach «Downloads/Fotobox» (Traktandum 37). [print] und [digital] waehlen die Versionen.
+     * Gibt Dateiname und Zahl der Dateien zurueck.
+     */
+    fun exportZip(ids: List<String>, print: Boolean, digital: Boolean): Pair<String, Int> {
+        val entries = ids.flatMap { id ->
+            buildList {
+                if (print) add("$id-druck.jpg" to printFile(id))
+                if (digital) add("$id-digital.jpg" to digitalFile(id))
+            }
+        }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.GERMAN).format(java.util.Date())
+        return ZipExport.toDownloads(appContext, "fotobox-verlauf-$stamp", entries)
     }
 
     /** Nach einem Neustart: ein Druck, der gerade lief, ist ungewiss (Abzug evtl. schon gedruckt) und wird nicht automatisch wiederholt. */
@@ -138,6 +166,12 @@ class PhotoHistory(context: Context) {
             }
         }
         return count
+    }
+
+    companion object {
+        /** Unter diesem freien Platz raeumt [prune] auch bei «Alle» die aeltesten Fotos weg. */
+        const val MIN_FREE_BYTES = 300L * 1024 * 1024
+        const val KEEP_WHEN_FULL = 3
     }
 
     private fun parse(d: File): HistoryEntry? = runCatching {

@@ -279,6 +279,10 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 - `CLAUDE.md`: Regel, dass alles Dokumentierbare unter `docs/` festgehalten wird.
 - Diese Datei (`docs/PR-CHRONIK.md`). Erste Fassung nur für die letzten 30 PRs, jetzt erweitert auf alle.
 
+**#43: Paket 2: Verlauf, Upload, Aufräumen** (**offen**, Entwurf, 11.12., Zweig `claude/project-thread-f5pef1`)
+- Traktanden 5, 7, 19, 36, 37, 38, 47 (21 war schon gebaut). Upload und QR-Code abschaltbar (von Hand im Entwicklermodus trotzdem möglich), ZIP-Export von Verlauf und Warteschlange mit Warte- und Ergebnisfenster, «Alle»/«unbegrenzt» im Verlauf mit Speicherschutz und Speicheranzeige, Digitalbild 3:2 in voller Kameraauflösung (JPEG 100), Upload-Warteschlange automatisch senden, Löschregel.
+- Test: **Tablet** (Müller Urs, 11.12., Version 0.1.286): alles bestanden; die Löschregel nach 7 Tagen wurde nicht abgewartet. Details und Annahmen: `docs/TRAKTANDEN.md`, «Details U».
+
 ---
 
 ## 3. Funktionen des heutigen Stands (nach Bereichen)

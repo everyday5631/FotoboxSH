@@ -56,11 +56,11 @@ object PhotoComposer {
     fun logoFile(context: Context) = File(context.filesDir, "banner_logo.png")
 
     /** @param width Breite des Ergebnisses in Pixel (Hoehe = 2/3); 1800 = 300 dpi bei 6 Zoll. */
-    fun compose(context: Context, photo: Bitmap, style: BannerStyle, width: Int = 1800): Bitmap {
+    fun compose(context: Context, photo: Bitmap, style: BannerStyle, width: Int = 1800, withBanner: Boolean = true): Bitmap {
         val height = width * 2 / 3
         val bannerH = (height * BANNER_RATIO).toInt()
         val opaque = style.alphaPercent >= 100
-        val photoH = if (opaque) height - bannerH else height
+        val photoH = if (opaque && withBanner) height - bannerH else height
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
 
@@ -71,28 +71,18 @@ object PhotoComposer {
         val src = Rect((photo.width - srcW) / 2, (photo.height - srcH) / 2, (photo.width + srcW) / 2, (photo.height + srcH) / 2)
         canvas.drawBitmap(photo, src, Rect(0, 0, width, photoH), Paint(Paint.FILTER_BITMAP_FLAG))
 
-        drawBanner(context, canvas, style, width, (height - bannerH).toFloat(), bannerH.toFloat())
+        if (withBanner) drawBanner(context, canvas, style, width, (height - bannerH).toFloat(), bannerH.toFloat())
         return out
     }
 
     /**
-     * Digitale Version (fuer QR/Download): Foto in Originalformat. Mit eingeschaltetem Banner
-     * steht er unter dem Foto (deckend) oder durchscheinend auf dem unteren Rand.
+     * Digitale Version (fuer QR/Download), Traktandum 47: dasselbe Seitenverhaeltnis wie der Ausdruck (3:2, Banner im Bild,
+     * mittig zugeschnitten), in der vollen Aufloesung des Kamerabildes (hoechstens [maxWidth] Pixel, nie hochgerechnet; seit 11.12. ohne Verkleinerung).
+     * Ohne Banner in der digitalen Version ([BannerStyle.digital] aus) bleibt das Foto ohne Banner, ebenfalls 3:2.
      */
-    fun composeDigital(context: Context, photo: Bitmap, style: BannerStyle, maxWidth: Int = 1800): Bitmap {
-        val scale = minOf(1f, maxWidth / photo.width.toFloat())
-        val w = (photo.width * scale).toInt()
-        val h = (photo.height * scale).toInt()
-        val scaled = Bitmap.createScaledBitmap(photo, w, h, true)
-        if (!style.digital) return scaled.copy(Bitmap.Config.ARGB_8888, true)
-
-        val bannerH = (w * 2 / 3 * BANNER_RATIO).toInt()
-        val opaque = style.alphaPercent >= 100
-        val out = Bitmap.createBitmap(w, if (opaque) h + bannerH else h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawBitmap(scaled, 0f, 0f, null)
-        drawBanner(context, canvas, style, w, (out.height - bannerH).toFloat(), bannerH.toFloat())
-        return out
+    fun composeDigital(context: Context, photo: Bitmap, style: BannerStyle, maxWidth: Int = Int.MAX_VALUE): Bitmap {
+        val width = minOf(maxWidth, photo.width).coerceAtLeast(2)
+        return compose(context, photo, style, width, withBanner = style.digital)
     }
 
     /** Kleine Vorschau fuer die Einstellungen (Platzhalterfoto). */
@@ -104,6 +94,7 @@ object PhotoComposer {
     }
 
     fun previewDigital(context: Context, style: BannerStyle, width: Int = 900): Bitmap {
+        // Kamerabild ist 4:3, die digitale Version wird wie der Ausdruck auf 3:2 zugeschnitten.
         val placeholder = Bitmap.createBitmap(width, width * 3 / 4, Bitmap.Config.ARGB_8888).apply {
             Canvas(this).drawColor(Color.parseColor("#6E7F8F"))
         }

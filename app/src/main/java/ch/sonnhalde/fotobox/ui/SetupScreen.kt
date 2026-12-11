@@ -81,6 +81,28 @@ enum class SetupTab(val label: String) {
 fun SetupScreen(state: UiState, actions: Actions) {
     var tab by rememberSaveable { mutableStateOf(SetupTab.Look) }
     var askExit by remember { mutableStateOf(false) }
+    // Fortschritt und Ergebnis (ZIP-Export): Fenster in der Mitte, damit man es nicht uebersehen kann.
+    state.busy?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Bitte warten") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(color = Sonn.Sun)
+                    Text(text)
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    state.resultDialog?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = actions.onDismissResult,
+            title = { Text(if (text.startsWith("✗")) "Fehlgeschlagen" else "Fertig") },
+            text = { Text(text) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = actions.onDismissResult) { Text("OK") } },
+        )
+    }
     if (askExit) {
         PinDialog(title = "App beenden", onDismiss = { askExit = false },
             onSubmit = { pin -> actions.onCheckPin(pin).also { ok -> if (ok) { askExit = false; actions.onExitApp() } } })
@@ -130,11 +152,12 @@ fun SetupScreen(state: UiState, actions: Actions) {
             Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
         }
 
+        // Meldung fest oben (nicht im Scrollbereich), damit sie auch nach unten gescrollt sofort auffaellt, mit Schliessen-Symbol.
+        state.message?.let { Notice(it, onDismiss = actions.onDismissMessage) }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            state.message?.let { Notice(it) }
             when (tab) {
                 SetupTab.System -> SystemTab(state, actions)
                 SetupTab.Printer -> {
@@ -270,6 +293,16 @@ private fun UploadSection(state: UiState, actions: Actions) {
     val cfg = state.config
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Download", "Upload-Ziel für QR-Code")
+        SettingSwitch("Upload und QR-Code verwenden", cfg.uploadEnabled) { actions.onConfigQuiet(cfg.copy(uploadEnabled = it)) }
+        if (!cfg.uploadEnabled) {
+            Text(
+                "Aus: Nach dem Foto wird nichts hochgeladen, das Ergebnis zeigt nur die Druck-Version ohne QR-Code, und es kommen keine Fotos " +
+                    "in die Upload-Warteschlange. Foto, Druck und Verlauf laufen wie gewohnt. Schon wartende Fotos werden nicht automatisch gesendet. " +
+                    "Von Hand lässt sich trotzdem hochladen: im Reiter «Fotos» bei einem Foto «Hochladen» (Ziel und Zugang unten müssen eingerichtet sein) " +
+                    "oder in der Warteschlange «Jetzt senden».",
+                color = Sonn.Stone, fontSize = 12.sp,
+            )
+        }
         ChoiceRow("Ziel", listOf("SharePoint (Power Automate)" to "flow", "Nextcloud" to "nextcloud"), cfg.uploadTarget) {
             actions.onConfigQuiet(cfg.copy(uploadTarget = it))
         }
@@ -429,19 +462,56 @@ private fun UploadTab(state: UiState, actions: Actions) {
 
 }
 
-/** Wartende Uploads (heute nur fehlgeschlagene Uploads; Druckauftraege stehen im Reiter «Fotos»). */
+/** Wartende Uploads: automatisch senden, Loeschregel, Export und Leeren (Traktanden 7 und 19). Druckauftraege stehen im Reiter «Fotos». */
 @Composable
 private fun QueueSection(state: UiState, actions: Actions) {
+    val cfg = state.config
+    var confirmClear by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Download", "Upload-Warteschlange")
-        StatusLine(if (state.queueCount == 0) Sonn.Ok else Sonn.Error, "Wartende Fotos: ${state.queueCount}")
-        Text("Fotos, die nicht hochgeladen werden konnten (z. B. kein Internet), warten hier und werden erneut gesendet. Nicht gedruckte Fotos stehen im Reiter «Fotos».", color = Sonn.Stone)
+        StatusLine(if (state.queueCount == 0) Sonn.Ok else Sonn.Error, "Wartende Fotos: ${state.queueCount}" +
+            if (state.queueCount > 0) " (${formatBytes(state.queueBytes)}, ältestes vom ${formatDate(state.queueOldestAt)})" else "")
+        Text(
+            "Fotos, die nicht hochgeladen werden konnten (z. B. kein Internet), warten hier. Nicht gedruckte Fotos stehen im Reiter «Fotos».",
+            color = Sonn.Stone,
+        )
+        SettingSwitch("Automatisch senden, sobald Internet da ist (Prüfung alle 2 Minuten)", cfg.queueAutoSend) { actions.onConfigQuiet(cfg.copy(queueAutoSend = it)) }
+        ChoiceRow(
+            "Wartende Fotos aufbewahren (Löschregel)",
+            listOf("1 Tag" to 1, "3 Tage" to 3, "7 Tage" to 7, "30 Tage" to 30, "unbegrenzt" to 0),
+            cfg.queueDays,
+        ) { actions.onConfigQuiet(cfg.copy(queueDays = it)) }
+        Text(
+            "Ältere wartende Fotos werden gelöscht, ohne je hochgeladen worden zu sein. Das Foto bleibt davon unabhängig im Verlauf (Reiter «Fotos»), solange es dort aufbewahrt wird.",
+            color = Sonn.Stone, fontSize = 12.sp,
+        )
+        if (!cfg.uploadEnabled) Text("Der Upload ist ausgeschaltet: wartende Fotos werden nicht automatisch gesendet («Jetzt senden» geht von Hand).", color = Sonn.Error, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SonnButton("Jetzt senden", primary = true, onClick = actions.onRetryQueue)
-            SonnButton("Warteschlange leeren", primary = false, onClick = actions.onClearQueue)
+            SonnButton("Jetzt senden", primary = true, enabled = state.queueCount > 0, onClick = actions.onRetryQueue)
+            SonnButton("Als ZIP exportieren", primary = false, enabled = state.queueCount > 0, onClick = actions.onExportQueue)
+            SonnButton("Leeren …", primary = false, enabled = state.queueCount > 0, onClick = { confirmClear = true })
         }
     }
+    if (confirmClear) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Warteschlange leeren?") },
+            text = { Text("Die ${state.queueCount} wartenden Fotos werden gelöscht und nie hochgeladen. Wer sie noch sichern will, exportiert sie vorher als ZIP.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmClear = false; actions.onClearQueue() }) { Text("Leeren") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmClear = false }) { Text("Abbrechen") } },
+        )
+    }
 }
+
+internal fun formatBytes(bytes: Long): String = when {
+    bytes < 0 -> "?"
+    bytes >= 1L shl 30 -> String.format(java.util.Locale.GERMAN, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
+    bytes >= 1L shl 20 -> String.format(java.util.Locale.GERMAN, "%.1f MB", bytes / (1024.0 * 1024))
+    else -> "${bytes / 1024} kB"
+}
+
+internal fun formatDate(millis: Long): String =
+    java.text.SimpleDateFormat("dd.MM., HH:mm", java.util.Locale.GERMAN).format(java.util.Date(millis))
 
 /** System: Technik, die man einmal einrichtet (Netzwerk, Sicherheit, Freistellungs-Technik). */
 @Composable

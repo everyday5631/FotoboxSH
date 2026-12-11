@@ -15,6 +15,7 @@ import ch.sonnhalde.fotobox.photo.BackgroundRemover
 import ch.sonnhalde.fotobox.photo.BannerStyle
 import ch.sonnhalde.fotobox.photo.HistoryEntry
 import ch.sonnhalde.fotobox.photo.PhotoHistory
+import ch.sonnhalde.fotobox.photo.ZipExport
 import ch.sonnhalde.fotobox.photo.PhotoComposer
 import ch.sonnhalde.fotobox.print.IppPrinter
 import ch.sonnhalde.fotobox.print.PrintTimings
@@ -83,6 +84,15 @@ data class UiState(
     val backgroundNote: String? = null,
     /** Fotos, die noch nicht nach SharePoint hochgeladen werden konnten. */
     val queueCount: Int = 0,
+    /** Platz der wartenden Uploads (Bytes) und Zeit des aeltesten (0 = leer); Reiter «QR & Upload». */
+    val queueBytes: Long = 0L,
+    val queueOldestAt: Long = 0L,
+    /** Platz, den der Foto-Verlauf belegt, und freier Platz auf dem Tablet (Bytes; -1 = noch nicht gemessen). */
+    val historyBytes: Long = -1L,
+    val freeBytes: Long = -1L,
+    /** Fortschrittsfenster (z. B. ZIP-Export laeuft) und Ergebnisfenster mit «OK» im Setup; null = nichts. */
+    val busy: String? = null,
+    val resultDialog: String? = null,
     val printerTest: String? = null,
     /** Ergebnis der Druck-Zeitmessung ohne Papier (Setup, Reiter «Drucker»). */
     val printSpeedTest: String? = null,
@@ -110,6 +120,8 @@ private const val TAG = "Fotobox"
 /** Wiederholungen nach einem fehlgeschlagenen Druck, je mit nur einem Abzug (Papier ist knapp, keine doppelten Mengen). */
 private const val PRINT_RETRIES = 2
 private const val PRINT_RETRY_PAUSE_MS = 3_000L
+/** Abstand der automatischen Pruefung der Upload-Warteschlange (Traktandum 7). */
+private const val QUEUE_AUTO_INTERVAL_MS = 2 * 60_000L
 
 private class Prepared(val print: Bitmap, val digital: Bitmap, val digitalJpeg: ByteArray, val entry: HistoryEntry)
 
@@ -132,6 +144,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val history = PhotoHistory(app)
     /** Druckauftraege laufen nacheinander: der WLAN-Wechsel zum Drucker vertraegt keine zwei gleichzeitig. */
     private val printLock = Mutex()
+    /** Verhindert, dass zwei Durchgaenge die Upload-Warteschlange gleichzeitig senden (von Hand und automatisch). */
+    private val queueLock = Mutex()
     private var digitalJpeg: ByteArray? = null
 
     private val _state = MutableStateFlow(UiState(config = settings.load(), retail = Kiosk.isEnabled(app), queueCount = UploadQueue(app).count()))
@@ -149,6 +163,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 kotlinx.coroutines.delay(30 * 60_000L)
                 refreshHistory()
+            }
+        }
+        // Wartende Uploads automatisch senden, sobald das Internet da ist (Traktandum 7), und nach der Loeschregel aufraeumen (19).
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { queue.prune(_state.value.config.queueDays) }
+            refreshQueue()
+            kotlinx.coroutines.delay(20_000L)
+            while (true) {
+                autoSendQueue()
+                kotlinx.coroutines.delay(QUEUE_AUTO_INTERVAL_MS)
             }
         }
     }
@@ -356,12 +380,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(copies = n.coerceIn(1, maxOf(1, MAX_COPIES - it.printedCopies)), print = if (it.print is PrintState.Done) PrintState.Idle else it.print)
     }
 
+    fun dismissResult() = _state.update { it.copy(resultDialog = null) }
+
     /** Gelben Hinweis wegklicken (Traktandum 46). */
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     fun backToHome() {
         // Upload fehlgeschlagen und Kunde geht weiter: Foto in die Warteschlange, nichts geht verloren.
-        digitalJpeg?.let { if (_state.value.upload is UploadState.Failed) { queue.add(it); refreshQueue() } }
+        val leavingId = _state.value.historyId
+        digitalJpeg?.let { if (_state.value.upload is UploadState.Failed && _state.value.config.uploadEnabled) { queue.add(it, leavingId); refreshQueue() } }
         digitalJpeg = null
         _state.update {
             it.copy(screen = Screen.Welcome, processing = null, historyId = null, printedCopies = 0, guestBackgroundId = null, backgroundNote = null, photo = null, digital = null, upload = UploadState.Idle, print = PrintState.Idle, copies = 1, qrBitmap = null, savedUri = null, message = null)
@@ -394,8 +421,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val style = BannerStyle.from(config)
                     val print = PhotoComposer.compose(getApplication(), upright, style)
                     val digital = PhotoComposer.composeDigital(getApplication(), upright, style)
-                    fun jpeg(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
-                    val digitalBytes = jpeg(digital)
+                    fun jpeg(b: Bitmap, quality: Int = 92) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+                    // Digitale Version: volle Aufloesung und hoechste JPEG-Qualitaet (Wunsch 11.12.).
+                    val digitalBytes = jpeg(digital, 100)
                     // Zuerst auf den Speicher: Druck und erneutes Drucken lesen das Foto von dort, es geht nicht mehr verloren.
                     val entry = history.add(jpeg(print), digitalBytes)
                     history.prune(config.historyCount, config.historyHours)
@@ -427,6 +455,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val jpeg = digitalJpeg ?: return null
         val id = _state.value.historyId
         val config = _state.value.config
+        if (!config.uploadEnabled) {
+            // Upload ausgeschaltet (Traktandum 36): kein Hochladen, kein QR-Code, nichts in der Warteschlange.
+            if (id != null) markUpload(id, "off", "")
+            return null
+        }
         if (!uploadConfigured(config)) {
             _state.update { it.copy(upload = UploadState.Failed("Upload ist nicht eingerichtet (Setup → Konfiguration).")) }
             if (id != null) markUpload(id, "failed", "")
@@ -444,7 +477,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onFailure = { e ->
                     // Hat der Kunde den Ergebnis-Bildschirm schon verlassen, geht das Foto in die Warteschlange.
-                    if (_state.value.historyId != id) { queue.add(jpeg); refreshQueue() }
+                    if (_state.value.historyId != id) { queue.add(jpeg, id); refreshQueue() }
                     else _state.update { it.copy(upload = UploadState.Failed(e.message ?: "Upload fehlgeschlagen")) }
                     if (id != null) markUpload(id, "failed", "")
                 },
@@ -721,20 +754,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 history.prune(config.historyCount, config.historyHours)
                 history.list()
             }
-            _state.update { it.copy(history = list) }
+            val (used, free) = withContext(Dispatchers.IO) { history.sizeBytes() to history.freeBytes() }
+            _state.update { it.copy(history = list, historyBytes = used, freeBytes = free) }
         }
     }
 
     fun reuploadEntry(id: String) {
         val config = _state.value.config
-        if (!uploadConfigured(config)) { _state.update { it.copy(message = "Upload ist nicht eingerichtet.") }; return }
+        // Von Hand auch bei ausgeschaltetem Upload erlaubt (nur der automatische Ablauf fuer Gaeste ist aus).
+        if (!uploadConfigured(config)) { _state.update { it.copy(message = "Upload ist nicht eingerichtet (Reiter «QR & Upload»).") }; return }
         viewModelScope.launch {
             _state.update { it.copy(message = "Foto wird hochgeladen …") }
             val jpeg = withContext(Dispatchers.IO) { history.digitalFile(id).takeIf { it.exists() }?.readBytes() }
             if (jpeg == null) { _state.update { it.copy(message = "Das Foto ist nicht mehr gespeichert.") }; return@launch }
             uploadTo(config, "foto-${System.currentTimeMillis()}.jpg", jpeg).fold(
                 onSuccess = { url ->
-                    withContext(Dispatchers.IO) { history.update(id) { it.copy(uploadStatus = "done", uploadUrl = url) } }
+                    withContext(Dispatchers.IO) { history.update(id) { it.copy(uploadStatus = "done", uploadUrl = url) }; queue.remove(id) }
+                    refreshQueue()
                     _state.update { it.copy(message = "Hochgeladen. Der neue QR-Code steht bei diesem Foto.") }
                 },
                 onFailure = { e ->
@@ -750,9 +786,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { history.exportToDownloads(id) } }
             _state.update {
-                it.copy(message = result.fold(
-                    onSuccess = { n -> "$n Dateien im Ordner «Downloads/Fotobox» gespeichert." },
-                    onFailure = { e -> "Exportieren fehlgeschlagen: ${e.message}" },
+                it.copy(resultDialog = result.fold(
+                    onSuccess = { n -> "✓ $n Dateien im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ Exportieren fehlgeschlagen: ${e.message}" },
+                ))
+            }
+        }
+    }
+
+    /** Mehrere Fotos des Verlaufs als ZIP nach «Downloads/Fotobox» (Traktandum 37); [content]: «both», «print» oder «digital». */
+    fun exportHistoryZip(ids: List<String>, content: String) {
+        if (ids.isEmpty()) { _state.update { it.copy(message = "Keine Fotos zum Exportieren.") }; return }
+        viewModelScope.launch {
+            _state.update { it.copy(busy = "ZIP-Export läuft … (${ids.size} Fotos), bitte kurz warten.") }
+            val result = withContext(Dispatchers.IO) {
+                runCatching { history.exportZip(ids, print = content != "digital", digital = content != "print") }
+            }
+            _state.update {
+                it.copy(busy = null, resultDialog = result.fold(
+                    onSuccess = { (name, n) -> "✓ ZIP fertig: $n Dateien als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ ZIP-Export fehlgeschlagen: ${e.message}" },
                 ))
             }
         }
@@ -795,26 +848,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Upload-Warteschlange ----
 
-    fun refreshQueue() = _state.update { it.copy(queueCount = queue.count()) }
-
-    fun retryQueue() {
-        val config = _state.value.config
-        if (!uploadConfigured(config)) { _state.update { it.copy(message = "Upload ist nicht eingerichtet.") }; return }
+    fun refreshQueue() {
         viewModelScope.launch {
-            val files = queue.files()
+            val (count, bytes, oldest) = withContext(Dispatchers.IO) { Triple(queue.count(), queue.sizeBytes(), queue.oldestAt()) }
+            _state.update { it.copy(queueCount = count, queueBytes = bytes, queueOldestAt = oldest) }
+        }
+    }
+
+    /** «Jetzt senden» im Setup. */
+    fun retryQueue() {
+        viewModelScope.launch { sendQueue(manual = true) }
+    }
+
+    /** Automatischer Durchgang (Traktandum 7): nur wenn etwas wartet, der Upload an ist und weder fotografiert noch gedruckt wird. */
+    private suspend fun autoSendQueue() {
+        val s = _state.value
+        val config = s.config
+        withContext(Dispatchers.IO) { queue.prune(config.queueDays) }
+        if (!config.uploadEnabled || !config.queueAutoSend || !uploadConfigured(config)) { refreshQueue(); return }
+        if (queue.count() == 0) { refreshQueue(); return }
+        // Nicht mitten im Fotografieren oder Drucken (Drucker-WLAN hat kein Internet, der Druck darf nicht gestoert werden).
+        if (s.processing != null || s.screen == Screen.Start || s.upload is UploadState.Uploading || printLock.isLocked) return
+        sendQueue(manual = false)
+    }
+
+    /** Sendet die wartenden Fotos der Reihe nach; beim ersten Fehler Schluss (kein Internet), der Rest bleibt liegen. */
+    private suspend fun sendQueue(manual: Boolean) {
+        val config = _state.value.config
+        if (!config.uploadEnabled && !manual) return
+        if (!uploadConfigured(config)) { if (manual) _state.update { it.copy(message = "Upload ist nicht eingerichtet.") }; return }
+        if (!queueLock.tryLock()) { if (manual) _state.update { it.copy(message = "Die Warteschlange wird gerade gesendet.") }; return }
+        try {
+            val files = withContext(Dispatchers.IO) { queue.files() }
             var sent = 0
             for (f in files) {
-                val ok = uploadTo(config, f.name, f.readBytes()).isSuccess
-                if (!ok) break
-                f.delete(); sent++
+                val bytes = withContext(Dispatchers.IO) { runCatching { f.readBytes() }.getOrNull() } ?: break
+                val result = uploadTo(config, f.name, bytes)
+                val url = result.getOrNull() ?: break
+                withContext(Dispatchers.IO) {
+                    f.delete()
+                    // Ist das Foto noch im Verlauf, steht dort jetzt «hochgeladen» mit dem neuen Link.
+                    queue.historyIdOf(f)?.let { id -> history.update(id) { it.copy(uploadStatus = "done", uploadUrl = url) } }
+                }
+                sent++
             }
-            _state.update { it.copy(queueCount = queue.count(), message = "$sent von ${files.size} Fotos gesendet.") }
+            refreshQueue()
+            if (sent > 0) refreshHistory()
+            if (manual) _state.update { it.copy(message = "$sent von ${files.size} Fotos gesendet.") }
+            else if (sent > 0) Log.i(TAG, "Upload-Warteschlange automatisch gesendet: $sent von ${files.size} Fotos")
+        } finally {
+            queueLock.unlock()
         }
     }
 
     fun clearQueue() {
-        queue.clear()
-        refreshQueue()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { queue.clear() }
+            refreshQueue()
+        }
+    }
+
+    /** Wartende Fotos als ZIP nach «Downloads/Fotobox» sichern (Traktandum 19), z. B. vor dem Leeren. */
+    fun exportQueue() {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = "Wartende Fotos werden als ZIP gespeichert …") }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.GERMAN).format(java.util.Date())
+                    ZipExport.toDownloads(getApplication(), "fotobox-warteschlange-$stamp", queue.files().map { it.name to it })
+                }
+            }
+            _state.update {
+                it.copy(busy = null, resultDialog = result.fold(
+                    onSuccess = { (name, n) -> "✓ $n Fotos als «$name» im Ordner «Downloads/Fotobox» gespeichert." },
+                    onFailure = { e -> "✗ Exportieren fehlgeschlagen: ${e.message}" },
+                ))
+            }
+        }
     }
 
     /** Testdruck mit Platzhalterfoto und Banner, um Drucker und Layout zu pruefen. */
