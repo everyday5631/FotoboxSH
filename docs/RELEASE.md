@@ -44,6 +44,8 @@ Das erste echte Release war `v0.1.36`; das nächste also z. B. `v0.2.0`.
 
 ## Offene Frage
 
+(Seit 11.12. gibt es zusätzlich den Workflow «Release (signiert)» mit eigenem Schlüssel: `docs/RELEASE-SIGNIERT.md`.)
+
 Die APK ist mit dem festen **Debug-Zertifikat** signiert (Updates über die installierte App möglich, aber nicht geheim).
 Ob später ein eigenes Release-Zertifikat verwendet wird, entscheidet die Nutzerperson. Ein Wechsel erfordert Deinstallation auf allen Tablets.
 

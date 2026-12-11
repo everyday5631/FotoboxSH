@@ -35,9 +35,25 @@ android {
         }
     }
 
+    // Release-Schluessel kommt nur aus der Umgebung (Workflow release-signed.yml), nie aus dem Repository.
+    // Ohne diese Variablen bleibt die Variante release unsigniert (lokal/CI-Pruefung baut weiter Debug).
+    val releaseStoreFile = System.getenv("RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+    if (releaseStoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "sonnhalde-fotobox"
+                keyPassword = System.getenv("RELEASE_STORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            isDebuggable = false
+            if (releaseStoreFile != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
