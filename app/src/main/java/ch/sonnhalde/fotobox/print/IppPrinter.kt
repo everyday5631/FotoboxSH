@@ -219,7 +219,8 @@ class IppPrinter(
         var t: Throwable? = e
         while (t != null) {
             if (t is java.net.ConnectException || t is java.net.UnknownHostException || t is java.net.NoRouteToHostException) return true
-            if (t is IllegalStateException && t.message?.startsWith("HTTP ") == true) return true
+            // 4xx = der Server hat den Auftrag klar abgelehnt; 5xx (z. B. 504 vom Gateway) kann nach der Annahme kommen = ungewiss.
+            if (t is IllegalStateException && t.message?.startsWith("HTTP ") == true) return t.message?.removePrefix("HTTP ")?.trim()?.firstOrNull() == '4'
             t = t.cause
         }
         return false
