@@ -197,7 +197,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
 /** Statusleiste passend zur hellen Kopfleiste (dunkle Symbole); beim Verlassen des Setups wieder wie vorher. */
 @Suppress("DEPRECATION") // statusBarColor: ab Android 15 wirkungslos (randlos), davor noetig
 @Composable
-private fun LightStatusBar() {
+internal fun LightStatusBar() {
     val view = LocalView.current
     DisposableEffect(view) {
         val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window

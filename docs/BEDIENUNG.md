@@ -117,9 +117,9 @@ Hinweis zum Netz, der Knopf **Android-WLAN-Einstellungen öffnen**, darunter der
   
    - (Nur bei eingeschaltetem Upload.) Links bzw. oben **DIGITALE VERSION** mit QR-Code und «ZUM HERUNTERLADEN SCANNEN». Während des Uploads «QR-Code wird erstellt …».
      Schlägt es fehl: Hinweis «Der Download-Link konnte nicht erstellt werden …» und **Nochmals versuchen** (das Foto wartet zusätzlich in der Warteschlange).
-   - Rechts bzw. unten **DRUCK-VERSION** mit **−** / **+** (Anzahl Abzüge, 1–3) und **DRUCKEN**. Danach der Fortschritt, bei Erfolg
-     «Ihr Foto wird gedruckt.». Bei Fehler «Drucken nicht möglich …» und der Ausweg **Über Android-Druckdialog drucken**.
-   - Der grosse **✓**-Knopf unten rechts beendet und führt zum Startbildschirm. Nach **90 Sekunden** ohne Eingabe passiert das automatisch (einstellbar im Setup unter «Ablauf»; solange gedruckt wird, läuft die Zeit nicht ab).
+   - Rechts bzw. unten **DRUCK-VERSION** mit **−** / **+** (Anzahl Abzüge, 1–3); gedruckt wird mit dem beschrifteten Knopf **✓ Drucken** unten rechts (Stand 11.12.). Danach der Fortschritt, bei Erfolg
+     «Ihr Foto wird gedruckt.». Bei Fehler sehen Gäste «Das Foto konnte nicht gedruckt werden …» (die technische Meldung steht im Reiter «Fotos») und den Ausweg **Über Android-Druckdialog drucken**.
+   - Derselbe Knopf heisst nach dem Druck **✓ Fertig**, beendet und führt zum Startbildschirm. Nach **90 Sekunden** ohne Eingabe passiert das automatisch (einstellbar im Setup unter «Ablauf»; solange gedruckt wird, läuft die Zeit nicht ab).
    - Ist «Foto automatisch drucken» eingeschaltet, startet der Druck (1 Abzug) ohne Knopfdruck.
 
 ### Verwaltung / Beenden aus dem Retail-Modus
