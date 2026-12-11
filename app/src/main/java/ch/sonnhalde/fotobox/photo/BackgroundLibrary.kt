@@ -27,7 +27,7 @@ class BackgroundLibrary(private val context: Context) {
         (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.name.isImage() }.sortedBy { it.lastModified() }
             .mapIndexed { i, f -> BackgroundItem("file:${f.name}", "Eigenes Bild ${i + 1}", builtIn = false) }
 
-    fun all(): List<BackgroundItem> = builtIn() + custom()
+    fun all(showBuiltIn: Boolean = true): List<BackgroundItem> = (if (showBuiltIn) builtIn() else emptyList()) + custom()
 
     /** Laedt den Hintergrund; die lange Seite ist hoechstens [maxSide] Pixel gross. Null, wenn er fehlt oder nicht lesbar ist. */
     fun load(id: String, maxSide: Int = 2400): Bitmap? = runCatching {

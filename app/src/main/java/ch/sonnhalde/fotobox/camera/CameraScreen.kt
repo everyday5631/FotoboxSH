@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import ch.sonnhalde.fotobox.R
 import ch.sonnhalde.fotobox.photo.BackgroundLibrary
+import ch.sonnhalde.fotobox.sound.Sounds
 import ch.sonnhalde.fotobox.photo.PhotoComposer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -95,6 +96,9 @@ fun CameraScreen(
     exposureIndex: Int,
     zoomRatio: Float,
     message: String?,
+    onDismissMessage: () -> Unit,
+    soundsEnabled: Boolean,
+    showBuiltInBackgrounds: Boolean,
     /** Text, solange nach dem Ausloesen das Foto verarbeitet wird (null = nichts in Arbeit). */
     processingText: String?,
     showBackgroundPicker: Boolean,
@@ -157,8 +161,13 @@ fun CameraScreen(
     fun shoot() {
         if (countdown != null || shot || processingText != null || !hasPermission) return
         scope.launch {
-            for (i in timerSeconds downTo 1) { countdown = i; delay(1000) }
+            for (i in timerSeconds downTo 1) {
+                countdown = i
+                if (soundsEnabled) Sounds.play(context, Sounds.Kind.Tick)
+                delay(1000)
+            }
             countdown = null
+            if (soundsEnabled) Sounds.play(context, Sounds.Kind.Shutter)
             shot = true
             val file = File.createTempFile("foto", ".jpg", context.cacheDir)
             imageCapture.takePicture(
@@ -173,7 +182,7 @@ fun CameraScreen(
     }
 
     val library = remember { BackgroundLibrary(context) }
-    val items = remember(backgroundsVersion) { library.all() }
+    val items = remember(backgroundsVersion, showBuiltInBackgrounds) { library.all(showBuiltInBackgrounds) }
     val selected = selectedBackground.takeIf { id -> items.any { it.id == id } }.orEmpty()
     // Halbtransparente Andeutung des gewaehlten Hintergrunds ueber dem Live-Bild (kein echtes Freistellen im Live-Bild).
     val overlay by produceState<android.graphics.Bitmap?>(null, selected, backgroundsVersion) {
@@ -213,7 +222,7 @@ fun CameraScreen(
             ) { Text("‹", color = Color.White, fontSize = 34.sp) }
         }
 
-        message?.let { Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).width(420.dp)) { Notice(it) } }
+        message?.let { Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).width(420.dp)) { Notice(it, onDismiss = onDismissMessage) } }
 
         // Rechts: runder Ausloeser
         Box(
