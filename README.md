@@ -28,7 +28,7 @@ Dokumentation für Dritte:
 - **Setup-Modus** (Einrichtung): Reiter (links technisch, rechts Alltag) **System**, **Drucker**, **QR & Upload**, **Kamera**, **Ablauf**, **Aussehen**, **Fotos**. Unten der grosse
   **Start**-Knopf, oben ⏻ = App beenden (nach PIN).
 - **Retail-Modus** (Gäste, Kiosk/Vollbild): Startbildschirm (Hintergrundbild, Logo, Überschrift, Start-Knopf) → Live-Kamera →
-  Timer (3, 5 oder 10 s) → Ergebnis mit **QR-Code** («Zum Herunterladen scannen»), Anzahl Abzüge (1–3) und **DRUCKEN**.
+  Timer (3, 5 oder 10 s) → Ergebnis mit **QR-Code** («Zum Herunterladen scannen»), Anzahl Abzüge (1–3); der **Haken** unten rechts druckt (nach dem Druck bedeutet er «fertig», ändert man die Anzahl, druckt er wieder), die **Haus-Taste** unten links geht ohne Druck zurück.
   Nach 90 s ohne Eingabe geht es zurück zum Start.
 - **Foto und Banner:** Pro Foto entstehen zwei Bilder: die **Druck-Version** (3:2, 10 × 15 cm, Banner unten mit Logo mittig und frei
   wählbarem Text links und rechts, je max. 28 Zeichen) und die **digitale Version** (Originalformat, Banner optional). Hochgeladen wird

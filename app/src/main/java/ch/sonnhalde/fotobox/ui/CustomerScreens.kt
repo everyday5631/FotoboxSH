@@ -88,8 +88,7 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
     }
     // Gelber Hinweis wegklicken (Traktandum 46): bis zum naechsten Foto weg.
     var noteClosed by remember(state.photo) { mutableStateOf(false) }
-    // Tonrueckmeldung: Foto fertig (Erfolg) beim Anzeigen, Fehlerton bei Druckfehler.
-    LaunchedEffect(state.photo) { if (state.config.soundsEnabled) Sounds.play(context, Sounds.Kind.Done) }
+    // Tonrueckmeldung nur bei Druckfehler; der «Fertig»-Ton beim Wechsel zum Ergebnis entfaellt (Rueckmeldung 11.12.).
     LaunchedEffect(state.print) { if (state.config.soundsEnabled && state.print is PrintState.Failed) Sounds.play(context, Sounds.Kind.Error) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -192,7 +191,7 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                     .clip(CircleShape).background(if (druckLaeuft) Sonn.Line else Sonn.Navy)
                     .clickable(enabled = !druckLaeuft, onClick = if (hakenDruckt) actions.onPrint else actions.onHome),
                 contentAlignment = Alignment.Center,
-            ) { Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.LogoGold, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("✓", color = if (druckLaeuft) Sonn.Stone else Sonn.Sun, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
             // Haus unten links, am anderen Ende des Randes: zurueck zum Start ohne Druck.
             Box(
                 Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(28.dp).size(64.dp)
@@ -203,16 +202,19 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
     }
 }
 
-/** Einfaches Haus-Symbol (Dach und Koerper), ohne Schriftzeichen, damit es auf jedem Geraet gleich aussieht. */
+/** Haus-Symbol als Linienzeichnung (Dach mit Ueberstand, Wand, Tuer), ohne Schriftzeichen, damit es auf jedem Geraet gleich aussieht. */
 @Composable
 private fun HouseIcon(color: Color, modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
         val w = size.width; val h = size.height
-        val roof = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w / 2, 0f); lineTo(w, h * 0.48f); lineTo(0f, h * 0.48f); close()
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = w * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
+        val house = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.04f, h * 0.50f); lineTo(w * 0.5f, h * 0.08f); lineTo(w * 0.96f, h * 0.50f) // Dach
+            moveTo(w * 0.18f, h * 0.42f); lineTo(w * 0.18f, h * 0.92f); lineTo(w * 0.82f, h * 0.92f); lineTo(w * 0.82f, h * 0.42f) // Wand
+            moveTo(w * 0.42f, h * 0.92f); lineTo(w * 0.42f, h * 0.64f); lineTo(w * 0.58f, h * 0.64f); lineTo(w * 0.58f, h * 0.92f) // Tuer
         }
-        drawPath(roof, color)
-        drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(w * 0.14f, h * 0.48f), size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.52f))
-        drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.42f, h * 0.66f), size = androidx.compose.ui.geometry.Size(w * 0.16f, h * 0.34f))
+        drawPath(house, color, style = stroke)
     }
 }
