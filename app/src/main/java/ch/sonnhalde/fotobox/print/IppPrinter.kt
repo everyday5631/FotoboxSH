@@ -36,7 +36,13 @@ class IppPrinter(
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .build(),
+    /** Zuletzt erfolgreich benutzte IPP-Adresse (Traktandum 40): wird zuerst allein abgefragt, bevor alle Pfade durchprobiert werden. */
+    private val hintIppUri: String? = null,
 ) {
+    /** IPP-Adresse des letzten erfolgreichen Auftrags; null, solange nichts gedruckt wurde. */
+    @Volatile var lastGoodIppUri: String? = null
+        private set
+
     data class Found(val ippUri: String, val httpUrl: String, val info: Ipp.Response) {
         /** z. B. «QW410-4x6»: Beim WCMPlus gibt es pro Papierformat eine eigene Warteschlange. */
         val queueName: String get() = ippUri.substringAfterLast('/')
@@ -63,6 +69,17 @@ class IppPrinter(
         if (config.printerUri.isBlank()) cachedAll.takeIf { it.isNotEmpty() }?.let {
             timings?.note("Suche: Warteschlange aus dem Zwischenspeicher (keine Abfrage)")
             return@withContext Result.success(it)
+        }
+        if (config.printerUri.isBlank() && !hintIppUri.isNullOrBlank()) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val (ipp, httpUrl) = normalize(hintIppUri)
+            val resp = runCatching { post(httpUrl, Ipp.getPrinterAttributes(ipp)) }.getOrNull()
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            if (resp != null && resp.ok) {
+                timings?.note("Suche: gemerkte Warteschlange ${ipp.substringAfter("631")} antwortete nach $ms ms, übrige Pfade nicht abgefragt")
+                return@withContext Result.success(listOf(Found(ipp, httpUrl, resp)).also { cachedAll = it })
+            }
+            timings?.note("Suche: gemerkte Warteschlange ${ipp.substringAfter("631")} antwortete nicht ($ms ms), volle Suche folgt")
         }
         val tried = java.util.concurrent.CopyOnWriteArrayList<String>()
         val probes = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -146,10 +163,18 @@ class IppPrinter(
             timings?.mark("Senden (bis Antwort des Druckers)")
             if (resp != null && resp.ok) {
                 if (config.printMeasureJob && timings != null) pollJob(printer, resp.attrs["job-id"]?.firstOrNull()?.toIntOrNull(), timings)
+                lastGoodIppUri = printer.ippUri
                 val what = "${printer.queueName} ($mime)"
                 return Result.success(if (copies > 1) "$copies Abzüge an $what gesendet." else "Foto an $what gesendet.")
             }
             lastError = resp?.statusText() ?: result.exceptionOrNull()?.message ?: lastError
+            // Doppeldruck-Schutz (Issue #46): Brach die Verbindung erst nach dem Senden ab (Antwort verloren, Zeitueberschreitung beim Lesen),
+            // kann der Drucker den Auftrag schon angenommen haben. Dann weder vereinfachte Optionen noch die App wiederholen.
+            val error = result.exceptionOrNull()
+            if (resp == null && error != null && !certainlyNotSent(error)) {
+                cachedAll = emptyList()
+                return Result.failure(UncertainPrintException("Antwort des Druckers blieb aus (${error.message ?: error.javaClass.simpleName}); ein Abzug kann trotzdem kommen"))
+            }
         }
         cachedAll = emptyList() // Adresse neu suchen, falls sich der Drucker bewegt hat
         return Result.failure(IllegalStateException("Drucker hat den Auftrag abgelehnt ($lastError)"))
@@ -187,6 +212,18 @@ class IppPrinter(
     private fun jobStateName(state: String) = when (state) {
         "3" -> "wartet"; "4" -> "angehalten"; "5" -> "wird gedruckt"; "6" -> "gestoppt"
         "7" -> "abgebrochen"; "8" -> "abgebrochen (Drucker)"; "9" -> "fertig"; else -> "Zustand $state"
+    }
+
+    /** true, wenn der Fehler vor dem Senden des Auftrags auftrat (keine Verbindung); HTTP-Fehlercodes des Servers gelten als abgelehnt. */
+    private fun certainlyNotSent(e: Throwable): Boolean {
+        var t: Throwable? = e
+        while (t != null) {
+            if (t is java.net.ConnectException || t is java.net.UnknownHostException || t is java.net.NoRouteToHostException) return true
+            // 4xx = der Server hat den Auftrag klar abgelehnt; 5xx (z. B. 504 vom Gateway) kann nach der Annahme kommen = ungewiss.
+            if (t is IllegalStateException && t.message?.startsWith("HTTP ") == true) return t.message?.removePrefix("HTTP ")?.trim()?.firstOrNull() == '4'
+            t = t.cause
+        }
+        return false
     }
 
     private fun post(httpUrl: String, body: ByteArray): Ipp.Response {
@@ -254,3 +291,6 @@ class IppPrinter(
         return "ipp://${uri.host}:$port$path" to "http://${uri.host}:$port$path"
     }
 }
+
+/** Der Drucker hat den Auftrag evtl. angenommen, die Antwort ging aber verloren: nicht automatisch wiederholen (Doppeldruck). */
+class UncertainPrintException(message: String) : IllegalStateException(message)

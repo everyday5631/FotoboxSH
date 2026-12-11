@@ -83,6 +83,8 @@ data class WcmConfig(
     val queueDays: Int = 7,
     /** Messung (Traktandum 40): nach dem Senden den Auftragsstatus des Druckers abfragen, bis er fertig ist. Haelt das Tablet laenger im Drucker-WLAN. */
     val printMeasureJob: Boolean = false,
+    /** Nach dem Druck nicht fest 2,5 s warten, sondern nur, bis das Internet-WLAN wieder da ist (hoechstens 8 s); Traktandum 40, zum Vergleichen mit der Messung. */
+    val printFastReturn: Boolean = false,
 ) {
     companion object {
         /** Standardadresse des WCMPlus-Portals (laut Anleitung 192.168.4.1). */
@@ -144,6 +146,7 @@ class WcmSettings(context: Context) {
         queueAutoSend = prefs.getBoolean("queueAutoSend", true),
         queueDays = prefs.getInt("queueDays", 7).coerceIn(0, 365),
         printMeasureJob = prefs.getBoolean("printMeasureJob", false),
+        printFastReturn = prefs.getBoolean("printFastReturn", false),
     )
 
     fun save(config: WcmConfig) {
@@ -193,6 +196,7 @@ class WcmSettings(context: Context) {
             .putBoolean("queueAutoSend", config.queueAutoSend)
             .putInt("queueDays", config.queueDays.coerceIn(0, 365))
             .putBoolean("printMeasureJob", config.printMeasureJob)
+            .putBoolean("printFastReturn", config.printFastReturn)
             .apply()
     }
 }

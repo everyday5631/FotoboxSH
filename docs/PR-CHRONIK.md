@@ -1,7 +1,8 @@
 # PR-Chronik: alle Pull Requests des Repositories
 
-Stand: 11.12.2026. Grundlage: alle 34 Pull Requests im Repository `everyday5631/FotoboxSH` (#1 bis #42, ohne #15 bis #22; diese Nummern
-sind Issues, z. B. Issue #18 in PR #25). Davon sind 30 gemergt, 2 geschlossen ohne Merge (#13, #34) und 2 offen (#41, #42). Stand: 11.12.2026, gegen GitHub geprüft.
+Stand: 11.12.2026 (11:10 Uhr), gegen GitHub geprüft. Grundlage: alle 38 Pull Requests im Repository `everyday5631/FotoboxSH` (#1 bis #44, #52, #53;
+die Nummern #15 bis #22 und #45 bis #51 sind Issues, z. B. Issue #18 in PR #25, die Copilot-Issues #45 bis #51 stehen in `docs/TRAKTANDEN.md`, Details F). Davon sind 34 gemergt,
+2 geschlossen ohne Merge (#13, #34) und 2 offen (#41, #52).
 Jeder Eintrag nennt die PR-Nummer, damit man die Quelle im GitHub-Verlauf wiederfindet.
 
 Diese Datei ist für zwei Lesende geschrieben: für Menschen (Nutzerperson, Betreuung, neue Helfende) und für KI-Sitzungen,
@@ -30,7 +31,7 @@ Patchnotes vom 27.11.: `docs/PATCHNOTES-2026-11-27.md`. Gerätefakten und Entsch
 | 02.12.2026 | #27, #28, #29 |
 | 03.12.2026 | #30, #31 |
 | 10.12.2026 | #32 bis #39 (Traktanden-Tag mit Paketen) |
-| 11.12.2026 | #40 (gemergt), #41 und #42 (offen) |
+| 11.12.2026 | #40, #42, #43, #44, #53 (gemergt), #41 und #52 (offen), Paket 3 (Drucker-Betrieb, siehe Ende von Abschnitt 2) |
 
 Hinweis: Die Daten sind die Erstellungsdaten der PRs. Der Inhalt kann auf älteren Zweigen entstanden sein.
 
@@ -269,19 +270,38 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 - Traktand 25: Schalter «Mitgelieferte Hintergründe anbieten» im Reiter «Aussehen».
 - Traktand 8: Töne (Tick, Auslösen, fertig, Fehler) als Schalter im Reiter «Ablauf». Tondateien fehlen noch; Ablage unter `res/raw/snd_*.mp3|ogg`. Bis dahin Android-Töne als Rückfall.
 - Annahme Haken nach dem Druck: Der Bildschirm zeigt «Ihr Foto wird gedruckt», der Haken bedeutet dann «fertig». Sind noch Abzüge möglich und man ändert die Anzahl, druckt der Haken wieder. Bei Druckfehler druckt er nochmals. Während des Druckens ist er grau.
-- Test: Build grün. **Auf dem Tablet ungetestet.**
+- Test: Build grün. **Auf dem Tablet getestet (Müller Urs, 11.12., Version ab 0.1.279): «funktioniert alles»**, nicht nach Punkten aufgeschlüsselt. Töne: Tick, Auslöse-Ton, Fehlerton; der Fertig-Ton entfiel nach Rückmeldung. Die Tondateien fehlen weiterhin, Android-Töne bleiben dauerhaft als Rückfall (Müller Urs: «okay»). Quelle: `docs/TRAKTANDEN.md`.
 
-**#41: Theme: Kommentar zu Sonn.Sun korrigiert (Akzent statt Hauptton)** (**offen**, 11.12., Zweig `claude/theme-kdoc-akzent`)
+**#41: Theme: Kommentar zu Sonn.Sun korrigiert (Akzent statt Hauptton)** (**offen**, 11.12., Zweig `claude/theme-kdoc-akzent`; unverändert offen, reiner Kommentar)
 - Der Kommentar zu `Sonn.Sun` in `Theme.kt` nannte Sonnengelb noch «Hauptton der Marke». Korrigiert auf: Cream ist der Grundton, Sonnengelb der Akzent (Entscheid vom 10.12.).
 - Nur ein Kommentar, keine Verhaltensänderung, keine Farbwerte geändert.
 
-**#42: Doku: PR-Chronik der letzten 30 PRs, Regel in CLAUDE.md** (**offen**, Entwurf, 11.12., Zweig `claude/project-thread-4gmkon`)
+**#42: Doku: PR-Chronik der letzten 30 PRs, Regel in CLAUDE.md** (gemergt, 11.12., Zweig `claude/project-thread-4gmkon`)
 - `CLAUDE.md`: Regel, dass alles Dokumentierbare unter `docs/` festgehalten wird.
 - Diese Datei (`docs/PR-CHRONIK.md`). Erste Fassung nur für die letzten 30 PRs, jetzt erweitert auf alle.
 
-**#43: Paket 2: Verlauf, Upload, Aufräumen** (**offen**, Entwurf, 11.12., Zweig `claude/project-thread-f5pef1`)
+**#43: Paket 2: Verlauf, Upload, Aufräumen** (gemergt, 11.12., Zweig `claude/project-thread-f5pef1`)
 - Traktanden 5, 7, 19, 36, 37, 38, 47 (21 war schon gebaut). Upload und QR-Code abschaltbar (von Hand im Entwicklermodus trotzdem möglich), ZIP-Export von Verlauf und Warteschlange mit Warte- und Ergebnisfenster, «Alle»/«unbegrenzt» im Verlauf mit Speicherschutz und Speicheranzeige, Digitalbild 3:2 in voller Kameraauflösung (JPEG 100), Upload-Warteschlange automatisch senden, Löschregel.
 - Test: **Tablet** (Müller Urs, 11.12., Version 0.1.286): alles bestanden; die Löschregel nach 7 Tagen wurde nicht abgewartet. Details und Annahmen: `docs/TRAKTANDEN.md`, «Details U».
+- Nach dem Merge angelegte Copilot-Issues zu diesem PR: #49, #50, #51 (Upload-Warteschlange bei Update und Zielwechsel, Upload-Wege koordinieren, Verlauf bei «Alle»). Offen, nicht bearbeitet (Paket 5, Traktandum 28).
+
+**#44: UX-Analyse und UI-Optimierung (Gästeweg, ZIP-Rückmeldung)** (gemergt, 11.12., Zweig `claude/project-thread-2uxi1u`)
+- Traktandum 51 und Farben aus 48. Analyse `docs/UX-ANALYSE-2026-12-11.md` (Befunde G1–G13, P1–P5, Vorschläge V1–V7, Testplan).
+- Kamera: Hinweis zum Auslösen, grösserer Zurück-Knopf. Ergebnis: beschrifteter Haken («Drucken», «Bitte warten», «Fertig»), grosse «−/+»-Knöpfe, keine technischen Fehlertexte mehr für Gäste (Grund bleibt im Verlauf), Haus als Pille «Zum Start», feste Höhe für Statuszeilen. V2 Vorwarnung vor dem Zeitlimit und V3 Ladeanzeige für den QR-Code gebaut.
+- Gästefarben: Logo-Gold durch Sonnengelb ersetzt. Ergebnis und Warte-Bildschirm auf Cream mit Sonnengelb. Personal: Druckertest mit zugeklappten Details. Mess- und Prüffunktionen unverändert.
+- Entscheide (Müller Urs, 11.12.): V1 Pille bleibt, V4 Start-Knopf bleibt weiss («Sonnengelb ist verwirrend»), V5 Haus bleibt als Pille. V6 und V7 nicht gebaut (Traktandum 52).
+- Test: **Tablet** (Müller Urs, 11.12., Stand `11d379b`): Farben, Pille und Cream-Umstellung gut befunden, «alles gut».
+
+**#52: Eigene Hintergrundbilder löschen (Traktandum 51)** (**offen**, 11.12., Zweig `claude/project-thread-rfamzs`)
+- Eigene Foto-Hintergründe lassen sich von jeder Kachel aus löschen («✕», danach Rückfrage); mitgelieferte bleiben nicht löschbar. Nur `SetupScreen.kt`. Details und Eintrag stehen in diesem PR selbst (Löschen-Thread), hier nichts doppelt.
+- Test: gebaut, **auf dem Tablet ungetestet**. Hinweis: Die Traktandum-Nummer 51 kollidiert mit der UX-Analyse (ebenfalls 51), beim Zusammenführen prüfen.
+
+**#53: Doku: UX-Entscheide, Traktandum 52 (V6, V7) vormerken** (gemergt, 11.12., Zweig `claude/project-thread-2uxi1u`)
+- Nur Doku: V4 entfällt, V6 (grössere Setup-Schriften) und V7 (Erfolgsmeldungen blenden sich aus) als Traktandum 52 vorgemerkt, nicht gebaut.
+
+**Paket 3: Drucker-Betrieb** (Entwurf-PR, 11.12., Zweig `claude/project-thread-pnklgs`; Nummer steht im PR)
+- Traktanden 20, 40, 45, 13. Drucker pausieren und freigeben (mit Statusprüfung, Gast sieht nichts), Doppeldruck-Schutz bei ungewisser Auftragsannahme (Issue #46), gemerkte Warteschlange, Schalter «schnelle Rückkehr» (Standard aus), Dauertest ohne Papier. Kabel (45) bewusst nicht gebaut.
+- Test: gebaut (Build in Actions), **auf dem Tablet ungetestet**. Papiersparende Testliste in `docs/TRAKTANDEN.md`, «Details X». Zugleich dieser Chronik-Nachtrag zu #40 bis #53.
 
 ---
 
@@ -300,6 +320,7 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 - Abzug-Grenze 3 je Foto (#24).
 - Drucker-WLAN-Wechsel bei Prüfung und Testdruck (#33).
 - Zeitmessung und Messung ohne Papier (#30). Diese Funktionen bleiben im Code (Vorgabe).
+- Paket 3 (Entwurf, ungetestet): Drucker pausieren/freigeben, kein automatisches Wiederholen bei ungewisser Annahme, Dauertest ohne Papier.
 
 **Upload und Nextcloud**
 - Upload-Test mit Schritt-Diagnose (#2).
@@ -332,6 +353,9 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 | Traktanden nur als Paket umsetzen | #38 | 10.12. |
 | Sollbild digital = 3:2 mit Banner im Bild, nicht 900 x 765 | #39 | 10.12. |
 | Haken druckt, Haus-Taste, Hinweise mit ✕ | #40 (gemergt) | 11.12. |
+| Start-Knopf bleibt weiss, Haus als Pille, V6/V7 später | #44, #53 | 11.12. |
+| Ergebnis und Warte-Bildschirm auf Cream mit Sonnengelb | #44 | 11.12. |
+| Tondateien fehlen weiter, Android-Töne dauerhaft als Rückfall | #40 | 11.12. |
 | Person-erkannt-Diagnose standardmässig aus | #27 (Traktandum 24), #40 | 02.12., 11.12. |
 | Nextcloud-Links mit Ablauf, Standard 12 Stunden | #25 | 27.11. |
 | Haarmodell bleibt, aber abschaltbar | #14 | 27.11. |
@@ -366,7 +390,7 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 1. **Release-Workflow** (#4): noch nie ausgeführt. Der erste Lauf ist der Test.
 2. **Foto-Hintergrund-Fehler** (#12): Ursache offen, warum ein Foto mit Person keinen neuen Hintergrund bekam.
 3. **Töne** (#40): Tondateien fehlen (`res/raw/snd_*.mp3|ogg`).
-4. **Haken-Logik** (#40): auf dem Tablet ungetestet. Verhalten bei Nachdruck und Fehler ist eine Annahme.
+4. **Haken-Logik** (#40): am 11.12. auf dem Tablet getestet («funktioniert alles»), Nachdruck und Fehlerfall nicht einzeln aufgeschlüsselt.
 5. **Gruppenfotos und Haarmodell** (#31, Traktandum 36): zuerst Gruppenfotos testen.
 6. **Zeit im Drucker messen** (#30): Schalter und `Get-Job-Attributes` nicht bestätigt.
 7. **Nextcloud-Ablauf und Widerruf** (#25): nicht gegen echten Server getestet.
@@ -374,7 +398,10 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 9. **Update-Prüfung** (#23): offen, nichts umgesetzt.
 10. **Webseite aus der Dokumentation** (#13): nicht gemergt. Stand heute gibt es keinen automatischen Doku-Build.
 11. **Druck vor Upload** (#34): geschlossen, nicht wieder öffnen.
-12. **Ungetestet auf dem Tablet**: #6, #7, #11, #25, #28, #34, #36, #40 laut PR-Text.
+12. **Ungetestet auf dem Tablet**: #6, #7, #11, #25, #28, #34, #36 laut PR-Text; #52 (Hintergrund löschen) und Paket 3 (Drucker-Betrieb) sind gebaut, aber ungetestet.
+13. **Copilot-Issues #45 bis #51** (Sicherheits- und Robustheitsprüfung, Paket 5): offen. #46 (IPP-Druck bei ungewisser Auftragsannahme nicht automatisch wiederholen) berührt Paket 3, siehe «Details X».
+14. **Traktandum 52** (V6, V7): vorgemerkt, nicht gebaut.
+15. **Traktandum 50** (dev-build-Release kollidiert bei zwei Läufen): nur Befund, Workflow unverändert.
 
 13. **Eigene Hintergrundbilder löschen** (Traktandum 53): «✕» mit Rückfrage auf eigenen Kacheln, ungetestet auf dem Tablet.
 

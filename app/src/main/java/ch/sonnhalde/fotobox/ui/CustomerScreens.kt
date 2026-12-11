@@ -167,7 +167,7 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                 }
                 when (val pr = state.print) {
                     is PrintState.Printing -> Text(pr.stage, color = Sonn.Navy, fontSize = 18.sp, textAlign = TextAlign.Center)
-                    is PrintState.Done -> Text("Ihr Foto wird gedruckt. Mit «Fertig» ✓ geht es zurück zum Start.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    is PrintState.Done -> Text(if (remaining > 0) "Dein Foto wird gedruckt. Noch eine Kopie? Tippe «+» und dann «Drucken». Sonst tippe «Fertig» ✓." else "Dein Foto wird gedruckt. Mit «Fertig» ✓ geht es zurück zum Start.", color = Sonn.Ok, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     else -> Unit
                 }
             }
