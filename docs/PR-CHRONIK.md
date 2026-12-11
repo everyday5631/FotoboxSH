@@ -376,7 +376,7 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 11. **Druck vor Upload** (#34): geschlossen, nicht wieder öffnen.
 12. **Ungetestet auf dem Tablet**: #6, #7, #11, #25, #28, #34, #36, #40 laut PR-Text.
 
-13. **Eigene Hintergrundbilder löschen** (Traktandum 51): «✕» mit Rückfrage auf eigenen Kacheln, ungetestet auf dem Tablet.
+13. **Eigene Hintergrundbilder löschen** (Traktandum 53): «✕» mit Rückfrage auf eigenen Kacheln, ungetestet auf dem Tablet.
 
 ---
 
