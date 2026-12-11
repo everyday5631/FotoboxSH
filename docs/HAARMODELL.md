@@ -1,6 +1,6 @@
 # Haarmodell: Stufenwahl und Modellvergleich (11.12.2026)
 
-Zu Traktandum 42 (Paket 6), Details X in `docs/TRAKTANDEN.md`. **Gebaut, nicht auf dem Tablet getestet.**
+Zu Traktandum 42 (Paket 6), Details Z in `docs/TRAKTANDEN.md`. **Gebaut, nicht auf dem Tablet getestet.**
 
 ## Stufen in den Einstellungen
 Setup, Reiter «System», «Freistellung (technisch)»: **Kein Modell** (nur ML-Kit-Personen-Erkennung), **Jetziges Modell** (MediaPipe `hair_segmenter`, 512 px, 0,8 MB), **Bestes Modell** (zusätzlich `selfie_multiclass_256x256`, 16 MB).
@@ -29,3 +29,6 @@ Modelldatei +15,6 MB im Repository (Git-Historie wächst einmalig). APK-Zuwachs:
 - Bestes Modell kostet zwei Modelle × (Bild + Ausschnitt); Laufzeit auf dem Xiaomi-Tablet **nicht gemessen** (jetziges Modell: 107–117 ms je Bild, `docs/ERKENNTNISSE-2026-11-27.md` 5.4).
 - Das Nahbereichs-Tor bleibt: Personen, die ML Kit ganz übersieht, bekommen auch mit dem besten Modell keine Haare.
 - Test ohne Papier: Foto aufnehmen, Diagnose-Zeile und Logzeile «Haarmodell (MULTICLASS+HAIR) … ms» vergleichen; «Messung ohne Papier» bleibt unverändert.
+
+## Tablet-Leistung (Datenblatt von Müller Urs, 11.12.)
+Snapdragon 8 Gen 2, 8 oder 12 GB RAM (LPDDR5X), UFS 4.0: Oberklasse. Grössere Modelle sind deshalb realistisch; ein Matting-Modell wie MODNet (ca. 25 MB) dürfte problemlos laufen, auch BiRefNet lite wäre denkbar. **Alles ungemessen**, genaue RAM-Variante des Geräts nicht bekannt.
