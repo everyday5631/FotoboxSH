@@ -1,5 +1,7 @@
 # Review findings for PR #54
 
+**Review contributor — OpenAI Codex**
+
 These four findings come from static review of commit `22bd8c8`. The APK build passed. I did not verify the findings on a tablet or printer.
 
 - **[P1] A second request can overwrite the first while the printer is paused.** A guest can request one copy and then another from the same result screen. Both requests write to the same photo history record, so resuming sends only the last request. Accumulate pending copies atomically or store each print request separately. [MainViewModel.kt, line 574](https://github.com/everyday5631/FotoboxSH/blob/22bd8c8c1119713b2aafae0961127e363c87e31c/app/src/main/java/ch/sonnhalde/fotobox/MainViewModel.kt#L574)
