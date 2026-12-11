@@ -97,6 +97,12 @@ class Actions(
     val onOpenWifi: () -> Unit,
     val onTestPrint: () -> Unit,
     val onTestPrintSpeed: () -> Unit,
+    val onPrintEndurance: (Int) -> Unit,
+    val onCancelPrintEndurance: () -> Unit,
+    /** Drucker-Wartungsmodus (Traktandum 20). */
+    val onPausePrinter: () -> Unit,
+    val onResumePrinter: (force: Boolean) -> Unit,
+    val onDismissResume: () -> Unit,
     val onTestUpload: () -> Unit,
     val onRetryQueue: () -> Unit,
     val onClearQueue: () -> Unit,

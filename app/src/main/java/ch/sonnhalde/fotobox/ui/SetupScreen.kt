@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
  * je weiter rechts, desto naeher am Alltag (je Anlass anpassen, Fotos ansehen).
  */
 enum class SetupTab(val label: String) {
-    System("System"), Printer("Drucker"), Upload("QR & Upload"), Camera("Kamera"), Flow("Ablauf"), Look("Aussehen"), Photos("Fotos"),
+    System("System"), Printer("Drucker"), Upload("QR & Upload"), Camera("Kamera"), Flow("Ablauf"), Look("Aussehen"), Photos("Aufträge"),
 }
 
 /**
@@ -131,10 +131,12 @@ fun SetupScreen(state: UiState, actions: Actions) {
                                 t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
                                 // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
                                 t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
+                                t == SetupTab.Photos && state.history.any { it.printStatus == "pending" } -> " (${state.history.count { it.printStatus == "pending" }})"
+                                t == SetupTab.Printer && state.printerPaused -> " (Pause)"
                                 else -> ""
                             },
                             color = if (active) Sonn.Anthrazit else Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.Sun else Color.Transparent)
+                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.HeadingGold else Color.Transparent)
                                 .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
@@ -150,7 +152,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
                     modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
                 )
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.HeadingGold))
         }
 
         // Meldung fest oben (nicht im Scrollbereich), damit sie auch nach unten gescrollt sofort auffaellt, mit Schliessen-Symbol.
@@ -162,6 +164,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
             when (tab) {
                 SetupTab.System -> SystemTab(state, actions)
                 SetupTab.Printer -> {
+                    PrinterMaintenanceSection(state, actions)
                     PrinterWifiSection(state, actions)
                     ConnectionSection(state, actions.onConfigChange, actions.onCheckConnection, actions.onTestPrinter)
                     PrintFormatSection(state, actions)
@@ -228,6 +231,35 @@ internal fun <T> ChoiceRow(label: String, options: List<Pair<String, T>>, select
     }
 }
 
+/**
+ * Drucker-Wartungsmodus (Traktandum 20): pausieren, damit der Drucker sicher abgekoppelt oder gewartet werden kann; wartende Auftraege
+ * bleiben im Verlauf und gehen nach dem Freigeben der Reihe nach raus. Gaeste merken nichts davon.
+ */
+@Composable
+private fun PrinterMaintenanceSection(state: UiState, actions: Actions) {
+    val waiting = state.history.count { it.printStatus == "pending" }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Drucker", "Wartung: pausieren und freigeben")
+        Text("Pausieren hält alle Aufträge zurück (für Papierwechsel oder Ausschalten). Gäste merken nichts, die Aufträge warten im Reiter «Aufträge».", color = Sonn.Stone, fontSize = 13.sp)
+        if (state.printerPaused) {
+            Text(
+                if (state.printerPauseIdle) "⏸ Pausiert. Du kannst den Drucker jetzt ausschalten." else "⏸ Pausiert. Ein Auftrag läuft noch, bitte kurz warten …",
+                color = Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            )
+            Text("Wartende Aufträge: $waiting", color = Sonn.Navy, fontSize = 13.sp)
+            val resuming = state.printerResume?.let { it.startsWith("Prüfe") || it.startsWith("Sende") } == true
+            SonnButton("Drucker freigeben", primary = true, enabled = !resuming, onClick = { actions.onResumePrinter(false) })
+            SonnButton("Trotzdem freigeben", primary = false, enabled = !resuming, onClick = { actions.onResumePrinter(true) })
+        } else {
+            SonnButton("Drucker pausieren", primary = false, onClick = actions.onPausePrinter)
+        }
+        state.printerResume?.let { text ->
+            Text(text, color = if (text.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp)
+            if (!text.startsWith("Prüfe") && !text.startsWith("Sende")) SonnButton("Meldung schliessen", primary = false, onClick = actions.onDismissResume)
+        }
+    }
+}
+
 /** Zum Drucken automatisch ins Drucker-WLAN wechseln (und danach zurueck ins Internet-WLAN fuer den QR-Code). */
 @Composable
 private fun PrinterWifiSection(state: UiState, actions: Actions) {
@@ -282,7 +314,15 @@ private fun PrintFormatSection(state: UiState, actions: Actions) {
         )
         SettingSwitch("Beim Drucken auch die Zeit im Drucker messen (Auftragsstatus abfragen)", cfg.printMeasureJob) { actions.onConfigQuiet(cfg.copy(printMeasureJob = it)) }
         Text("Nur zum Messen einschalten: Das Tablet bleibt bis zum Ende des Druckauftrags im Drucker-WLAN, der Druck dauert für die Gäste dadurch länger.", color = Sonn.Stone, fontSize = 12.sp)
+        SettingSwitch("Nach dem Druck nicht fest 2,5 s warten, sondern nur bis das Internet-WLAN wieder da ist (höchstens 8 s)", cfg.printFastReturn) { actions.onConfigQuiet(cfg.copy(printFastReturn = it)) }
+        Text("Zum Vergleichen: gleiche Messung mit Schalter aus und an, die Zeiten stehen bei jedem Foto im Reiter «Fotos». Aus = bisheriges Verhalten. Hat das Gast-WLAN selbst kein Internet, gilt nach 8 s trotzdem weiter.", color = Sonn.Stone, fontSize = 12.sp)
         SonnButton("Messung ohne Papier", primary = false, onClick = actions.onTestPrintSpeed)
+        Text("Dauertest ohne Papier: wiederholt die Messung mit 20 s Pause (WLAN-Wechsel, Suche, Antworten) und zählt Fehler. Es wird nichts gedruckt; 30 Durchgänge dauern etwa 20 Minuten.", color = Sonn.Stone, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SonnButton("Dauertest 10×", primary = false, onClick = { actions.onPrintEndurance(10) })
+            SonnButton("Dauertest 30×", primary = false, onClick = { actions.onPrintEndurance(30) })
+            SonnButton("Abbrechen", primary = false, onClick = actions.onCancelPrintEndurance)
+        }
         state.printSpeedTest?.let { Text(it, color = if (it.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp) }
         Text("Kunden können bis zu $MAX_COPIES Abzüge drucken.", color = Sonn.Stone, fontSize = 13.sp)
     }
