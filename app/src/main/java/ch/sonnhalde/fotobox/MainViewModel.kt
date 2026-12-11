@@ -748,13 +748,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * dazu Signal im Drucker-WLAN und Rueckkehr ins Internet. Es wird nichts gedruckt. Laeuft nicht gleichzeitig mit einem Druck.
      */
     fun testPrintSpeed() {
-        val config = _state.value.config
         _state.update { it.copy(printSpeedTest = "Messung läuft … (es wird nichts gedruckt)") }
         viewModelScope.launch {
-            val t = PrintTimings()
-            val text = printLock.withLock {
-                t.mark("Warten auf laufenden Druck")
-                suspend fun measure(p: IppPrinter) {
+            val (ok, text) = measureOnce()
+            _state.update { it.copy(printSpeedTest = (if (ok) "✓ " else "✗ ") + text) }
+        }
+    }
+
+    /**
+     * Dauertest ohne Papier (Traktandum 40/13): [runs] Messungen hintereinander mit je 20 s Pause, danach Zusammenfassung
+     * (gelungen, Fehler, Gesamtzeit je Durchgang kleinster/mittlerer/groesster Wert). Es wird nichts gedruckt. Mit «Abbrechen» stoppbar.
+     */
+    fun testPrintEndurance(runs: Int) {
+        if (enduranceJob?.isActive == true) return
+        enduranceJob = viewModelScope.launch {
+            val totals = mutableListOf<Long>()
+            var failed = 0
+            val errors = linkedSetOf<String>()
+            try {
+                for (i in 1..runs) {
+                    _state.update { it.copy(printSpeedTest = "Dauertest: Durchgang $i von $runs … (gelungen ${totals.size}, Fehler $failed; es wird nichts gedruckt)") }
+                    val t0 = android.os.SystemClock.elapsedRealtime()
+                    val (ok, text) = measureOnce()
+                    if (ok) totals += android.os.SystemClock.elapsedRealtime() - t0 else { failed++; errors += text.lineSequence().first().take(120) }
+                    if (i < runs) kotlinx.coroutines.delay(20_000L)
+                }
+            } finally {
+                val s = if (totals.isEmpty()) "keine gelungene Messung"
+                else "Gesamtzeit je Durchgang: kleinster ${PrintTimings.sec(totals.min())} s, Mittel ${PrintTimings.sec(totals.average().toLong())} s, grösster ${PrintTimings.sec(totals.max())} s"
+                val line = "Dauertest ohne Papier: ${totals.size} gelungen, $failed Fehler von höchstens $runs Durchgängen. $s." + (if (errors.isNotEmpty()) "\nFehler: " + errors.joinToString("; ") else "")
+                Log.i(TAG, line.replace("\n", " "))
+                _state.update { it.copy(printSpeedTest = (if (failed == 0 && totals.isNotEmpty()) "✓ " else "✗ ") + line) }
+            }
+        }
+    }
+
+    fun cancelPrintEndurance() { enduranceJob?.cancel() }
+
+    private var enduranceJob: Job? = null
+
+    /** Eine Messung ohne Papier; liefert (gelungen, Text). */
+    private suspend fun measureOnce(): Pair<Boolean, String> {
+        val config = _state.value.config
+        val t = PrintTimings()
+        val text = printLock.withLock {
+            t.mark("Warten auf laufenden Druck")
+            suspend fun measure(p: IppPrinter) {
                     val all = p.discoverAll(config, t).also { t.mark("Suche Drucker") }.getOrThrow()
                     val used = p.pick(all, config)
                     val rtt = p.roundTrips(used, 5)
@@ -782,11 +821,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         measure(IppPrinter(getApplication()))
                     }
                 }
-                t.logSummary()
-                (if (outcome.isFailure) "✗ ${outcome.exceptionOrNull()?.message}\n" else "✓ ") + t.summary()
-            }
-            _state.update { it.copy(printSpeedTest = text) }
+            t.logSummary()
+            (if (outcome.isFailure) "${outcome.exceptionOrNull()?.message}\n" else "") + t.summary()
         }
+        return (text.startsWith("Gesamt")) to text
     }
 
     /** «Drucker testen»: Warteschlangen suchen (bei aktivem Drucker-WLAN zuerst dorthin wechseln). */

@@ -327,6 +327,12 @@ private fun PrintFormatSection(state: UiState, actions: Actions) {
         SettingSwitch("Nach dem Druck nicht fest 2,5 s warten, sondern nur bis das Internet-WLAN wieder da ist (höchstens 8 s)", cfg.printFastReturn) { actions.onConfigQuiet(cfg.copy(printFastReturn = it)) }
         Text("Zum Vergleichen: gleiche Messung mit Schalter aus und an, die Zeiten stehen bei jedem Foto im Reiter «Fotos». Aus = bisheriges Verhalten. Hat das Gast-WLAN selbst kein Internet, gilt nach 8 s trotzdem weiter.", color = Sonn.Stone, fontSize = 12.sp)
         SonnButton("Messung ohne Papier", primary = false, onClick = actions.onTestPrintSpeed)
+        Text("Dauertest ohne Papier: wiederholt die Messung mit 20 s Pause (WLAN-Wechsel, Suche, Antworten) und zählt Fehler. Es wird nichts gedruckt; 30 Durchgänge dauern etwa 20 Minuten.", color = Sonn.Stone, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SonnButton("Dauertest 10×", primary = false, onClick = { actions.onPrintEndurance(10) })
+            SonnButton("Dauertest 30×", primary = false, onClick = { actions.onPrintEndurance(30) })
+            SonnButton("Abbrechen", primary = false, onClick = actions.onCancelPrintEndurance)
+        }
         state.printSpeedTest?.let { Text(it, color = if (it.startsWith("✗")) Sonn.Error else Sonn.Navy, fontSize = 13.sp) }
         Text("Kunden können bis zu $MAX_COPIES Abzüge drucken.", color = Sonn.Stone, fontSize = 13.sp)
     }
