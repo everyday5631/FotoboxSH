@@ -17,6 +17,7 @@ Details, Gerätefakten und Entscheidungen: **`docs/ENTWICKLUNG.md`** (zuerst les
   (kein `reset --hard`), neuer PR als Entwurf. Merge macht die Nutzerperson (normaler Merge-Commit, nicht Squash).
 - **Releases:** Mit den GitHub-Werkzeugen lassen sich keine Releases anlegen; die Nutzerperson veröffentlicht sie im Browser.
   `dev-build` ist ein automatisches Vorab-Release (wird bei jedem Push überschrieben). `v0.1.36` ist das erste echte Release.
+- **Dokumentation (wichtig):** Alles, was sich dokumentieren lässt, gehört unter `docs/`, auch kleinere Erkenntnisse, Änderungen, Entscheide und Messwerte (Vorgabe von Müller Urs, 11.12.2026). Lieber einmal zu viel festhalten als etwas verlieren. Übersicht der letzten PRs: `docs/PR-CHRONIK.md`.
 - **Sicherheit:** Keine Zugangsdaten (App-Passwörter, Flow-URL, WLAN-Passwörter) ins Repository. `app/debug.keystore` ist bewusst
   eingecheckt (nicht geheim, sorgt für gleiche Signatur bei jedem Build).
 - **UpReach** ist kommerzielle, lizenzierte Software: nur als Vorbild für Aussehen und Ablauf verwenden, nicht zerlegen oder umbauen.
