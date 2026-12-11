@@ -301,7 +301,7 @@ Format je PR: **Titel** (Nummer, Stand, Datum, Zweig). Dann Inhalt, Test-Stand, 
 
 **Paket 3: Drucker-Betrieb** (Entwurf-PR, 11.12., Zweig `claude/project-thread-pnklgs`; Nummer steht im PR)
 - Traktanden 20, 40, 45, 13. Drucker pausieren und freigeben (mit Statusprüfung, Gast sieht nichts), Doppeldruck-Schutz bei ungewisser Auftragsannahme (Issue #46), gemerkte Warteschlange, Schalter «schnelle Rückkehr» (Standard aus), Dauertest ohne Papier. Kabel (45) bewusst nicht gebaut.
-- Test: gebaut (Build in Actions), **auf dem Tablet ungetestet**. Papiersparende Testliste in `docs/TRAKTANDEN.md`, «Details W». Zugleich dieser Chronik-Nachtrag zu #40 bis #53.
+- Test: gebaut (Build in Actions), **auf dem Tablet ungetestet**. Papiersparende Testliste in `docs/TRAKTANDEN.md`, «Details X». Zugleich dieser Chronik-Nachtrag zu #40 bis #53.
 
 ---
 
@@ -399,9 +399,11 @@ Stand 11.12.2026, aus den PRs zusammengetragen. Was davon auf dem Tablet bestät
 10. **Webseite aus der Dokumentation** (#13): nicht gemergt. Stand heute gibt es keinen automatischen Doku-Build.
 11. **Druck vor Upload** (#34): geschlossen, nicht wieder öffnen.
 12. **Ungetestet auf dem Tablet**: #6, #7, #11, #25, #28, #34, #36 laut PR-Text; #52 (Hintergrund löschen) und Paket 3 (Drucker-Betrieb) sind gebaut, aber ungetestet.
-13. **Copilot-Issues #45 bis #51** (Sicherheits- und Robustheitsprüfung, Paket 5): offen. #46 (IPP-Druck bei ungewisser Auftragsannahme nicht automatisch wiederholen) berührt Paket 3, siehe «Details W».
+13. **Copilot-Issues #45 bis #51** (Sicherheits- und Robustheitsprüfung, Paket 5): offen. #46 (IPP-Druck bei ungewisser Auftragsannahme nicht automatisch wiederholen) berührt Paket 3, siehe «Details X».
 14. **Traktandum 52** (V6, V7): vorgemerkt, nicht gebaut.
 15. **Traktandum 50** (dev-build-Release kollidiert bei zwei Läufen): nur Befund, Workflow unverändert.
+
+13. **Eigene Hintergrundbilder löschen** (Traktandum 53): «✕» mit Rückfrage auf eigenen Kacheln, ungetestet auf dem Tablet.
 
 ---
 

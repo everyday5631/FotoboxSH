@@ -58,6 +58,7 @@ import ch.sonnhalde.fotobox.R
 import ch.sonnhalde.fotobox.UiState
 import ch.sonnhalde.fotobox.camera.CameraSetupPanel
 import ch.sonnhalde.fotobox.kiosk.Kiosk
+import ch.sonnhalde.fotobox.photo.BackgroundItem
 import ch.sonnhalde.fotobox.photo.BackgroundLibrary
 import ch.sonnhalde.fotobox.photo.BannerStyle
 import ch.sonnhalde.fotobox.photo.Graphemes
@@ -609,6 +610,17 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
     val items = remember(state.backgroundsVersion, cfg.showBuiltInBackgrounds) { library.all(cfg.showBuiltInBackgrounds) }
     val selected = cfg.backgroundId.takeIf { id -> items.any { it.id == id } }.orEmpty()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(actions.onAddBackground) }
+    // Eigenes Bild, das gerade zum Loeschen vorgeschlagen ist (Rueckfrage); mitgelieferte lassen sich nicht loeschen.
+    var askDelete by remember { mutableStateOf<BackgroundItem?>(null) }
+    askDelete?.let { item ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askDelete = null },
+            title = { Text("Bild löschen?") },
+            text = { Text("«${item.label}» wird von diesem Tablet gelöscht. Bereits gemachte Fotos bleiben unverändert.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askDelete = null; actions.onDeleteBackground(item.id) }) { Text("Löschen") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askDelete = null }) { Text("Abbrechen") } },
+        )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Foto", "Hintergrund")
@@ -623,7 +635,10 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
                 Text("Kein\nHintergrund", color = Sonn.Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             for (item in items) {
-                BackgroundTile(selected = item.id == selected, label = item.label, onClick = { actions.onConfigQuiet(cfg.copy(backgroundId = item.id)) }) {
+                BackgroundTile(
+                    selected = item.id == selected, label = item.label, onClick = { actions.onConfigQuiet(cfg.copy(backgroundId = item.id)) },
+                    onDelete = if (item.builtIn) null else ({ askDelete = item }),
+                ) {
                     val thumb = remember(item.id, state.backgroundsVersion) { library.thumbnail(item.id) }
                     if (thumb != null) {
                         Image(thumb.asImageBitmap(), contentDescription = item.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -636,7 +651,7 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SonnButton("Foto-Hintergrund hinzufügen (Galerie)", primary = false, onClick = { picker.launch("image/*") })
             val custom = items.firstOrNull { it.id == selected && !it.builtIn }
-            if (custom != null) SonnButton("Ausgewähltes Bild löschen", primary = false, onClick = { actions.onDeleteBackground(custom.id) })
+            if (custom != null) SonnButton("Ausgewähltes Bild löschen (eigenes)", primary = false, onClick = { askDelete = custom })
         }
         SettingSwitch("Mitgelieferte Hintergründe anbieten", cfg.showBuiltInBackgrounds) { actions.onConfigQuiet(cfg.copy(showBuiltInBackgrounds = it)) }
         Text("Aus: nur «Kein Hintergrund» und eigene Bilder (Setup und Gäste-Auswahl).", color = Sonn.Stone, fontSize = 12.sp)
@@ -646,7 +661,7 @@ private fun BackgroundSection(state: UiState, actions: Actions) {
             else "Gäste sehen keine Auswahl; es gilt immer das Bild oben.",
             color = Sonn.Stone, fontSize = 12.sp,
         )
-        Text("Die mitgelieferten Bilder sind Platzhalter in den Sonnhalde-Farben; eigene Bilder lassen sich hinzufügen und wieder löschen.", color = Sonn.Stone, fontSize = 12.sp)
+        Text("Die mitgelieferten Bilder sind Platzhalter in den Sonnhalde-Farben; eigene Bilder lassen sich hinzufügen und mit dem «✕» auf der Kachel (mit Rückfrage) wieder löschen.", color = Sonn.Stone, fontSize = 12.sp)
     }
 }
 
@@ -668,16 +683,26 @@ private fun ProcessingSection(state: UiState, actions: Actions) {
 }
 
 @Composable
-private fun BackgroundTile(selected: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun BackgroundTile(selected: Boolean, label: String, onClick: () -> Unit, onDelete: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Column(Modifier.size(width = 132.dp, height = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(width = 132.dp, height = 92.dp)
-                .clip(MaterialShape)
-                .background(Sonn.Surface)
-                .border(if (selected) 3.dp else 1.dp, if (selected) Sonn.Sun else Sonn.Line, MaterialShape)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { content() }
+        Box(Modifier.size(width = 132.dp, height = 92.dp)) {
+            Box(
+                Modifier.fillMaxSize()
+                    .clip(MaterialShape)
+                    .background(Sonn.Surface)
+                    .border(if (selected) 3.dp else 1.dp, if (selected) Sonn.Sun else Sonn.Line, MaterialShape)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) { content() }
+            // Nur eigene Bilder: «✕» oben rechts loest die Rueckfrage zum Loeschen aus.
+            if (onDelete != null) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color(0xCC1E2D3D)).clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center,
+                ) { Text("✕", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
         Text(label, color = if (selected) Sonn.Navy else Sonn.Stone, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
     }
 }
