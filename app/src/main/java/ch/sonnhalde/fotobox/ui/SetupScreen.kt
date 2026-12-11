@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
  * je weiter rechts, desto naeher am Alltag (je Anlass anpassen, Fotos ansehen).
  */
 enum class SetupTab(val label: String) {
-    System("System"), Printer("Drucker"), Upload("QR & Upload"), Camera("Kamera"), Flow("Ablauf"), Look("Aussehen"), Photos("Fotos"),
+    System("System"), Printer("Drucker"), Upload("QR & Upload"), Camera("Kamera"), Flow("Ablauf"), Look("Aussehen"), Photos("Aufträge"),
 }
 
 /**
@@ -131,11 +131,12 @@ fun SetupScreen(state: UiState, actions: Actions) {
                                 t == SetupTab.Upload && state.queueCount > 0 -> " (${state.queueCount})"
                                 // Hinweis fuer das Personal: ein Foto wurde nicht gedruckt.
                                 t == SetupTab.Photos && state.history.any { it.printStatus == "failed" } -> " (!)"
+                                t == SetupTab.Photos && state.history.any { it.printStatus == "pending" } -> " (${state.history.count { it.printStatus == "pending" }})"
                                 t == SetupTab.Printer && state.printerPaused -> " (Pause)"
                                 else -> ""
                             },
                             color = if (active) Sonn.Anthrazit else Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.Sun else Color.Transparent)
+                            modifier = Modifier.clip(MaterialShape).background(if (active) Sonn.HeadingGold else Color.Transparent)
                                 .clickable { tab = t }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
@@ -151,7 +152,7 @@ fun SetupScreen(state: UiState, actions: Actions) {
                     modifier = Modifier.clickable { askExit = true }.padding(8.dp).size(28.dp),
                 )
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.Sun))
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Sonn.HeadingGold))
         }
 
         // Meldung fest oben (nicht im Scrollbereich), damit sie auch nach unten gescrollt sofort auffaellt, mit Schliessen-Symbol.
@@ -238,29 +239,17 @@ internal fun <T> ChoiceRow(label: String, options: List<Pair<String, T>>, select
 private fun PrinterMaintenanceSection(state: UiState, actions: Actions) {
     val waiting = state.history.count { it.printStatus == "pending" }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Drucker", "Wartung: Drucker pausieren und freigeben")
-        Text(
-            "Für Papierwechsel, hängende Aufträge oder Ausschalten des Druckers: «Drucker pausieren» sendet nichts mehr an den Drucker. " +
-                "Gäste drucken wie gewohnt und sehen keinen Hinweis, ihre Aufträge warten gespeichert im Reiter «Fotos». " +
-                "«Drucker freigeben» prüft zuerst den Druckerstatus und sendet dann die wartenden Aufträge der Reihe nach.",
-            color = Sonn.Stone, fontSize = 13.sp,
-        )
+        SectionTitle("Drucker", "Wartung: pausieren und freigeben")
+        Text("Pausieren hält alle Aufträge zurück (für Papierwechsel oder Ausschalten). Gäste merken nichts, die Aufträge warten im Reiter «Aufträge».", color = Sonn.Stone, fontSize = 13.sp)
         if (state.printerPaused) {
             Text(
-                if (state.printerPauseIdle) "⏸ Drucker pausiert. Es läuft nichts mehr: Sie können den Drucker jetzt ausschalten oder trennen."
-                else "⏸ Drucker pausiert. Ein laufender Auftrag wird noch fertig gedruckt, bitte kurz warten …",
+                if (state.printerPauseIdle) "⏸ Pausiert. Du kannst den Drucker jetzt ausschalten." else "⏸ Pausiert. Ein Auftrag läuft noch, bitte kurz warten …",
                 color = Sonn.Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             )
             Text("Wartende Aufträge: $waiting", color = Sonn.Navy, fontSize = 13.sp)
             val resuming = state.printerResume?.let { it.startsWith("Prüfe") || it.startsWith("Sende") } == true
             SonnButton("Drucker freigeben", primary = true, enabled = !resuming, onClick = { actions.onResumePrinter(false) })
-            SonnButton("Trotzdem freigeben (ohne Statusprüfung)", primary = false, enabled = !resuming, onClick = { actions.onResumePrinter(true) })
-            Text(
-                "Achtung Doppeldruck: Kam ein Abzug schon aus dem Drucker, obwohl die App einen Fehler sah, steht das Foto im Reiter «Fotos» als fehlgeschlagen und wird " +
-                    "nicht automatisch wiederholt. Nur wartende Aufträge, die nie gesendet wurden, gehen nach dem Freigeben raus. " +
-                    "Beim Einschalten druckt der DNP eine Status-Seite (kostet einen Abzug).",
-                color = Sonn.Stone, fontSize = 12.sp,
-            )
+            SonnButton("Trotzdem freigeben", primary = false, enabled = !resuming, onClick = { actions.onResumePrinter(true) })
         } else {
             SonnButton("Drucker pausieren", primary = false, onClick = actions.onPausePrinter)
         }

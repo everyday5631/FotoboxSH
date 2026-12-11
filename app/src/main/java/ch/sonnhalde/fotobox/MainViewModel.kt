@@ -630,7 +630,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     p.pick(p.discoverAll(config).getOrThrow(), config)
                 }
                 val found = check.getOrElse { e ->
-                    _state.update { it.copy(printerResume = "✗ Drucker nicht erreichbar: ${e.message ?: "unbekannt"}\nEr bleibt pausiert. Drucker einschalten und nochmals «Drucker freigeben» drücken.") }
+                    Log.w(TAG, "Freigeben: Drucker nicht erreichbar: ${e.message}")
+                    _state.update { it.copy(printerResume = "✗ Drucker nicht erreichbar. Er bleibt pausiert. Schalte ihn ein und versuche es nochmals.") }
                     return@launch
                 }
                 val state = found.info.attrs["printer-state"]?.firstOrNull()
@@ -639,7 +640,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (state == "5" || blockers.isNotEmpty()) {
                     _state.update {
                         it.copy(printerResume = "✗ Der Drucker meldet: " + (if (state == "5") "gestoppt" else "bereit") +
-                            ", Gründe: ${reasons.joinToString(", ").ifBlank { "keine" }}.\nEr bleibt pausiert. Papier, Deckel und Kabel prüfen, dann nochmals «Drucker freigeben» oder «Trotzdem freigeben».")
+                            ", Gründe: ${reasons.joinToString(", ").ifBlank { "keine" }}. Er bleibt pausiert. Prüfe Papier und Deckel.")
                     }
                     return@launch
                 }

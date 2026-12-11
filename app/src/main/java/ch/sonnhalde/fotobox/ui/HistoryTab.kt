@@ -67,7 +67,8 @@ internal fun HistoryTab(state: UiState, actions: Actions) {
     val chosen = state.history.map { it.id }.filter { it in selected }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("Fotos", "Foto-Verlauf")
+        OpenJobs(state, actions)
+        SectionTitle("Fotos", "Alle Fotos")
         val countText = if (cfg.historyCount == 0) "Alle Fotos" else "Die letzten ${cfg.historyCount} Fotos"
         val hoursText = if (cfg.historyHours == 0) "ohne Zeitlimit" else "höchstens ${cfg.historyHours} Stunden"
         Text(
@@ -253,3 +254,46 @@ private fun uploadLabel(e: HistoryEntry): Pair<Color, String> = when (e.uploadSt
 }
 
 private fun timeText(millis: Long): String = SimpleDateFormat("dd.MM.yyyy, HH:mm:ss", Locale.GERMAN).format(Date(millis))
+
+/**
+ * Oben im Reiter «Aufträge»: was noch Aufmerksamkeit braucht, nach Dringlichkeit gruppiert (Wunsch 11.12.):
+ * 1. Druck fehlgeschlagen, 2. Druck wartet, 3. Upload offen. Darunter folgen alle Fotos mit ZIP-Export.
+ */
+@Composable
+private fun OpenJobs(state: UiState, actions: Actions) {
+    val failedPrints = state.history.filter { it.printStatus == "failed" }
+    val waitingPrints = state.history.filter { it.printStatus == "pending" || it.printStatus == "printing" }
+    val failedUploads = state.history.filter { it.uploadStatus == "failed" }
+    val uploadsOn = state.config.uploadEnabled
+    val time = SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Aufträge", "Was noch offen ist")
+        val nothing = failedPrints.isEmpty() && waitingPrints.isEmpty() && failedUploads.isEmpty() && (state.queueCount == 0 || !uploadsOn)
+        if (nothing) Text("✓ Nichts offen.", color = Sonn.Ok, fontWeight = FontWeight.Bold)
+        if (failedPrints.isNotEmpty()) {
+            Text("Druck fehlgeschlagen (${failedPrints.size})", color = Sonn.Error, fontWeight = FontWeight.Bold)
+            for (e in failedPrints) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${time.format(Date(e.createdAt))}  ${e.printDetail.take(70)}", color = Sonn.Stone, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                SonnButton("Erneut drucken", primary = false, onClick = { actions.onReprint(e.id, e.copies) })
+            }
+        }
+        if (waitingPrints.isNotEmpty()) {
+            Text("Druck wartet (${waitingPrints.size})", color = Sonn.Navy, fontWeight = FontWeight.Bold)
+            Text(if (state.printerPaused) "Der Drucker ist pausiert. Gib ihn im Reiter «Drucker» frei." else "Die Aufträge werden der Reihe nach gedruckt.", color = Sonn.Stone, fontSize = 12.sp)
+        }
+        if (uploadsOn && (state.queueCount > 0 || failedUploads.isNotEmpty())) {
+            Text("Upload offen (${state.queueCount + failedUploads.size})", color = Sonn.Navy, fontWeight = FontWeight.Bold)
+            if (state.queueCount > 0) {
+                Text("${state.queueCount} Foto(s) warten in der Upload-Warteschlange.", color = Sonn.Stone, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SonnButton("Jetzt senden", primary = false, onClick = actions.onRetryQueue)
+                    SonnButton("Als ZIP sichern", primary = false, onClick = actions.onExportQueue)
+                }
+            }
+            for (e in failedUploads) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${time.format(Date(e.createdAt))}  Upload fehlgeschlagen", color = Sonn.Stone, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                SonnButton("Erneut hochladen", primary = false, onClick = { actions.onReupload(e.id) })
+            }
+        }
+    }
+}
