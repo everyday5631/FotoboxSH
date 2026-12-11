@@ -84,8 +84,15 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
     // Zurueck zum Start, wenn niemand mehr tippt; jede Zustandsaenderung startet die Frist neu, waehrend des Druckens ist sie pausiert.
     val timeoutMs = state.config.resultTimeoutSeconds * 1000L
     val printing = state.print is PrintState.Printing
-    LaunchedEffect(state.photo, state.print, state.upload, timeoutMs) {
-        delay(if (printing) maxOf(timeoutMs, PRINT_PAUSE_CAP_MS) else timeoutMs)
+    // Vorwarnung (V2 der UX-Analyse): in den letzten 15 s erscheint ein Hinweis; ein Tipp darauf verlaengert die Zeit.
+    var warn by remember { mutableStateOf(false) }
+    var extended by remember { mutableStateOf(0) }
+    LaunchedEffect(state.photo, state.print, state.upload, timeoutMs, extended) {
+        warn = false
+        val total = if (printing) maxOf(timeoutMs, PRINT_PAUSE_CAP_MS) else timeoutMs
+        val warnMs = if (total > 30_000L) 15_000L else 0L
+        delay(total - warnMs)
+        if (warnMs > 0) { warn = true; delay(warnMs) }
         actions.onHome()
     }
     // Gelber Hinweis wegklicken (Traktandum 46): bis zum naechsten Foto weg.
@@ -108,7 +115,13 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
                 Image(it.asImageBitmap(), contentDescription = "Digitale Version", modifier = imageModifier(fit))
             }
             when (val u = state.upload) {
-                UploadState.Idle, UploadState.Uploading -> Text("QR-Code wird erstellt …", color = Sonn.Stone, fontSize = 16.sp)
+                // Ladeanzeige in der Groesse des QR-Codes (V3), damit nichts springt, wenn er erscheint.
+                UploadState.Idle, UploadState.Uploading -> {
+                    Box(Modifier.size(170.dp).border(1.dp, Sonn.Line, MaterialShape).background(Color.White), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(color = Sonn.Sun, strokeWidth = 5.dp, modifier = Modifier.size(56.dp))
+                    }
+                    Text("QR-Code wird erstellt …", color = Sonn.Stone, fontSize = 16.sp)
+                }
                 is UploadState.Failed -> {
                     // Fuer Gaeste ohne technische Meldung (UX-Analyse 11.12.); der Grund steht im Log, das Foto im Verlauf («Fotos»).
                     Notice("Der Download-Link konnte gerade nicht erstellt werden. Bitte «Nochmals versuchen» tippen oder das Personal fragen. Der Ausdruck ist davon nicht betroffen.")
@@ -167,6 +180,17 @@ fun ResultScreen(state: UiState, actions: Actions, onAdmin: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Sonn.Cream)) {
         SonnhaldeBanner(title = "Ihr Foto", onLongPress = onAdmin)
         state.backgroundNote?.let { note -> if (!noteClosed) Notice(note, onDismiss = { noteClosed = true }) }
+        if (warn) {
+            Box(
+                Modifier.fillMaxWidth().background(Sonn.Sun).clickable { extended++ }.padding(horizontal = 24.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Der Bildschirm schliesst gleich. Jetzt den QR-Code scannen oder hier tippen für mehr Zeit.",
+                    color = Sonn.Anthrazit, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                )
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (landscape) {
                 // Querformat (Tablet): alles auf einem Bildschirm, ohne Scrollen. Der Haken unten rechts ueberdeckt nur den freien Rand.

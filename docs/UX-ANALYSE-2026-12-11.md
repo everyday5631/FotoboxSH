@@ -50,9 +50,9 @@ Bewertung: **hoch** = Gast bleibt stecken oder versteht es falsch; **mittel** = 
 
 | Nr. | Vorschlag | Begründung |
 |---|---|---|
-| V1 | Beschrifteten Haken-Knopf (Pille) beibehalten oder zurück zum Kreis? | Die Pille ist breiter (rund 200 dp) und verdeckt am Rand etwas mehr; Alternative: Kreis plus Text darunter. Entscheid nach dem Tablet-Test. |
-| V2 | Auf dem Ergebnis in den letzten 15 s vor dem Zeitlimit ein Hinweis «Bildschirm schliesst gleich – QR-Code jetzt scannen» mit Tipp zum Verlängern. | Gäste lesen langsam; heute verschwindet der QR-Code ohne Vorwarnung. |
-| V3 | Statt der grauen Zeile «QR-Code wird erstellt …» eine kleine Ladeanzeige an der Stelle des QR-Codes (gleiche Grösse, 150 dp), damit das Layout nicht springt. | Zeigt Fortschritt, vermeidet Sprung beim Erscheinen. |
+| V1 | **Entschieden 11.12.: Pille bleibt** (auf Build 0.1.293 getestet, Müller Urs). Ursprüngliche Frage: Pille beibehalten oder zurück zum Kreis? | Die Pille ist breiter (rund 200 dp) und verdeckt am Rand etwas mehr; Alternative: Kreis plus Text darunter. Entscheid nach dem Tablet-Test. |
+| V2 | **Umgesetzt 11.12. (ungetestet):** Auf dem Ergebnis in den letzten 15 s vor dem Zeitlimit ein Hinweis «Bildschirm schliesst gleich – QR-Code jetzt scannen» mit Tipp zum Verlängern. | Gäste lesen langsam; heute verschwindet der QR-Code ohne Vorwarnung. |
+| V3 | **Umgesetzt 11.12. (ungetestet):** Statt der grauen Zeile «QR-Code wird erstellt …» eine kleine Ladeanzeige an der Stelle des QR-Codes (gleiche Grösse, 150 dp), damit das Layout nicht springt. | Zeigt Fortschritt, vermeidet Sprung beim Erscheinen. |
 | V4 | Start-Knopf auf dem Startbild in Sonnengelb statt weiss, sobald das Startbild ein dunkles Foto ist; auf der goldenen Animation bleibt er weiss. | Einheitlichkeit mit dem Rest, aber auf der gelben Animation würde er verschwinden. Eigener Entscheid der Nutzerperson. |
 | V5 | Haus-Symbol streichen, wenn «Fertig» im Test verstanden wird. | Weniger Knöpfe, ein Weg zurück. |
 | V6 | Setup-Schriften um eine Stufe vergrössern (Hilfetexte 13 sp statt 11–12 sp, Reiter 16 sp). | Lesbarkeit; bräuchte Platz in der Reiterleiste (Scrollen schon vorhanden). |
